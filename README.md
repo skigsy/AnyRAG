@@ -59,15 +59,18 @@ Open the source file for a one-off question about a known document. Use an index
 Give your coding agent this repo and a question you can verify.
 
 ```text
-Set up AnyRAG for my Obsidian vault.
-Keep processing local and show me
-how to reopen one citation.
+Set up AnyRAG for my
+Obsidian vault. Keep
+processing local and
+reopen one citation.
 ```
 
 ```text
-Set up private Graph RAG for our
-engineering docs. Restrict access by
-collection and cite each dependency.
+Set up private Graph RAG
+for our engineering docs.
+Restrict access by
+collection and cite
+each dependency.
 ```
 
 [Agent instructions](AGENTS.md) · [Example setup conversation](docs/agent-setup-example.md)
