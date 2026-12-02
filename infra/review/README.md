@@ -34,6 +34,10 @@ Each result shows its collection, source location, and an indexed excerpt. **Ope
 
 Select a collection on **Overview** and open a watchlist item. **Coverage** shows current indexing and enrichment state. The observation time is when AnyRAG read the status. Review counts marked with a plus sign are lower bounds from a bounded queue. Deployment maintenance and sync details require the existing admin grant.
 
+![AnyRAG operator console Overview with collection status, the watchlist, enrichment queues, and sync activity](../../docs/assets/dashboard/shared-operator-console.png)
+
+The Overview capture uses synthetic data.
+
 Run an explicit trace in **Activity** to see retrieved evidence, directed paths, and any context omissions reported by the service. **Sources** checks whether a saved citation reopens for the signed-in user. A non-reopening citation can be unavailable, retired, or out of scope. Query text, excerpts, and citation check results stay in the page session. Answer-model use is opt-in per trace and follows current deployment grants.
 
 ## Review a relationship
@@ -47,3 +51,5 @@ The page shows committed indexed text. The decision endpoint checks current sour
 ## Confirm a read-only lookup
 
 Open **Confirm a relationship lookup** and enter a starting entity, an ordered list of relationship types and the setting if one applies. Enter intermediate names if they are part of the question. Preview displays the starting entity, ordered relationships, resolved intermediate entities and setting. Confirm to see the current result, then reopen relationship, setting, fact or name citations. Each opens the **Sources** view, which verifies the saved revision and current access before displaying the passage. Preview again if an interpretation changes or a citation becomes unavailable. Readers can use lookup under their current access.
+
+The [confirmed lookup capture](../../docs/assets/dashboard/shared-guided-lookup.png) uses synthetic equipment records. The operator confirms a three-hop `requires` chain from `CedarPump` to `InspectionTag`. The result shows a quote for each link. Select **Reopen relationship citation** to check the source and revision in **Sources**.

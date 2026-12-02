@@ -1,100 +1,77 @@
-# AnyRAG
+![AnyRAG](docs/assets/anyrag-wordmark.svg)
 
-![AnyRAG — open-source Rust foundation for private document search and Graph RAG](docs/assets/anyrag-wordmark.svg)
+# Self-hosted search with exact citations
 
-**Start with working RAG. Build the version you need.**
+AnyRAG gives you document search with citations you can reopen. Start with a local folder, then add private team access or Graph RAG on the same Rust foundation.
 
-Start with a working pipeline that indexes your files, finds relevant passages, and links back to the source. Use it for a folder of notes, then add private team access or Graph RAG when your project calls for it.
-
-## When is RAG worth it?
-
-| If your work looks like this | Start with |
-| --- | --- |
-| A one-off question about known files, or an exact term your editor can find. | **Open the files or use file search.** Give a model those files directly if you need a summary. |
-| Recurring questions across scattered or changing documents, or a need for citations people can reopen and permissions that limit access by collection. | **RAG.** An index finds candidate passages for each question. AnyRAG starts with keyword search. Semantic search and model answers are optional. |
-| Answers that depend on a chain, such as which relay a pump requires and which bracket that relay uses. | **Graph RAG.** Declare or review the links, confirm the path, and reopen the evidence for each step. |
-
-Query the source system for live records and exact totals. A whole-collection summary needs a workflow that covers the full collection. An index takes upkeep and can miss evidence. Try a few real questions and compare how long it takes to get a correct, verifiable result. There’s no universal file-count cutoff.
-
-**[Start with your coding agent ↓](#set-it-up-with-an-agent)** · [Manual quickstart](#quickstart-rust-personal-search)
-
-## Choose a setup
-
-[![AnyRAG building blocks: keyword search, PDF and Word, embeddings and reranking, cited answers, typed Graph RAG, shared access, and recovery. Solo, team, and company setups can combine the same blocks.](docs/assets/anyrag-setup.svg)](docs/assets/anyrag-setup.svg)
-
-| I want to… | Start here |
-| --- | --- |
-| Search my notes or Obsidian vault | [Index a folder and reopen a citation](docs/setup.md#search-your-own-files). Markdown and text work without a model. |
-| Give my team private search | [Index a shared collection and search as a reader](docs/setup.md#search-a-private-team-collection). Collection grants apply to search and citation reads. |
-| Trace a relationship across files | [Confirm a guided Graph RAG lookup](docs/setup.md#confirm-a-relationship-across-files). Review the proposed interpretation and open the proof for each step. |
-
-Start with one folder and a question you can check. Add file formats, embeddings, or a model as you need them. [Choose a different combination](docs/field-guide.md#decision-tree)
-
-### Set it up with an agent
-
-Give your coding agent this repo and describe what you need. For example:
-
-```text
-Use AnyRAG to search my Obsidian vault. Keep my notes on this laptop
-and show me how to reopen a citation.
-```
-
-```text
-Use AnyRAG to build private Graph RAG for our engineering documents.
-We need to trace dependencies across files and restrict who can see them.
-```
-
-The agent recommends a build, explains the choices, and walks you to a first cited result. Add or swap pieces as you go. [Agent instructions](AGENTS.md) · [Example setup conversation](docs/agent-setup-example.md)
+**[Get your first citation](#quickstart-rust-personal-search)** · **[Set up with your coding agent](#set-it-up-with-an-agent)**
 
 ## See what comes back
 
-[![Query: Where is the workshop spare key? Answer: Locker 14. The exact quote reopens from workshop.md at its saved revision.](docs/assets/citation-proof.svg)](docs/setup.md#review-sources-and-explain-results)
+[![Question: Where is the workshop spare key? Retrieved passage: “The workshop spare key is in locker 14.” Source: workshop.md, revision bc0996a45115.](docs/assets/citation-proof.svg)](docs/setup.md#try-personal-search-in-the-linux-image)
 
-That citation points to a specific passage and source revision. Sync an edit or deletion and the old citation stops resolving. Shared search checks current access when someone opens a citation. [Try source review](docs/setup.md#review-sources-and-explain-results)
+> The workshop spare key is in locker 14.
+>
+> `workshop.md` · revision `bc0996a45115…`
 
-**What if the answer is split across files?** The [Graph RAG demo](docs/architecture.md#run-the-graph-demo) follows `CedarPump → RelayKit → SpareBracket` and shows the quote behind each link.
+[Reopen this citation in the Linux walkthrough](docs/setup.md#try-personal-search-in-the-linux-image)
 
-## What AnyRAG builds for you
+[Verified Windows and Linux packages](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.1) · [Signed access and restore rehearsal](docs/rehearsal.md)
 
-- **A searchable document index.** Index a folder of notes and sync it as files change. Enable PDF and Word readers when you need them.
-- **Search with citations you can open.** Find exact terms or add search by meaning. Results point to the passage and the source version it came from.
-- **Team access, Graph RAG, and recovery.** Add permissions, follow relationships across files, and back up or restore a shared index.
+## Choose a setup
 
-AnyRAG includes the code, deployment recipes, and tests for the work that starts once people rely on search. The tests check that deleted passages disappear, revoked readers lose access even to saved links, and a restored service checks current files and permissions before it serves results again. [Run the same checks](docs/rehearsal.md)
+### Quickstart: Rust personal search
 
-You choose the files, the model if you need one, who gets access, and where it runs. [Explore the architecture](docs/architecture.md)
+Index a folder of Markdown and text files or an Obsidian vault. Search for a passage and reopen its source without running a model or database service.
 
-## What's new in v1.3.1
+[Search your own files](docs/setup.md#search-your-own-files) · [Windows ZIP](docs/setup.md#install-the-windows-zip) · [Linux image](docs/setup.md#try-personal-search-in-the-linux-image) · [Build from source](docs/setup.md#install-from-this-repository)
 
-| Feature | What you can do |
-| --- | --- |
-| [Find collections and sources through MCP](docs/setup.md#list-the-sources-a-reader-can-access) | Discover the collections a reader can access, then page through their committed inventory. |
-| [Review and verify graph links in the browser](infra/review/README.md) | Dismiss proposals, approve a verified link, and reopen each citation at its exact revision. |
-| [Sync a company Git mirror](infra/private-vm.md#index-a-company-git-repository) | Index a selected ref at an exact commit and keep citations current through edits and deletions under collection-level grants. Requires a source build and native Git. |
-| [Follow Obsidian note links](docs/setup.md#follow-links-in-an-obsidian-vault) | Follow explicit links and reopen their exact source spans without a model. |
-| [Cite Word and Excel tables](docs/setup.md#search-an-excel-workbook) | Retrieve a supported table's header, row label, and value with separate citations. Available in the Linux image or a source build. |
-| [Search through signed MCP](crates/rust-rag/README.md#guided-relationships-on-a-shared-service) | Give an agent ranked evidence from the reader's current collections. Open an exact citation with the same reader identity. |
-| [Search in the shared dashboard](infra/review/README.md#search-authorized-documents) | Find passages and verify their sources from the browser. Use the same sign-in as Graph review. |
-| [Check retrieval on your questions](docs/setup.md#check-retrieval-on-your-own-questions) | Check whether your index finds every expected passage. Compare keyword and Graph RAG on the same cases without an answer model. |
+### Private team search
 
-See the linked setup for package and build options. Guided lookup runs after an explicit confirmation.
+Give signed-in readers access by collection. They can discover their readable collections, find passages, and reopen a citation under the same identity. The shared setup uses HTTPS and an identity issuer.
 
-## Live operator dashboard
+[Set up a private collection](docs/setup.md#search-a-private-team-collection) · [List sources a reader can access](docs/setup.md#list-the-sources-a-reader-can-access)
 
-[![AnyRAG shared operator dashboard using synthetic data, with corpus bars, graph and vector queues, and the operator watchlist.](docs/assets/dashboard/shared-operator-console.png)](infra/review/README.md)
+### Reviewed Graph RAG
 
-See what’s indexed and where work is waiting. Follow the watchlist into evidence traces, graph review, and checks that reopen citations under the signed-in user's access.
+Which bracket does Pump-18 need? Confirm `Pump-18 → Relay-09 → Bracket-27` and reopen the evidence for both links. The declared-link walkthrough uses the shared Linux service and a signed reviewer without a model server.
 
-[Set up the shared console](infra/review/README.md) · [Open a personal dashboard](crates/rust-rag/README.md#local-index-dashboard)
+[Trace a dependency across files](infra/private-vm.md#try-graph-rag-with-declared-links)
 
-## Quickstart: Rust personal search
+[![The signed AnyRAG console showing a confirmed three-hop lookup with a cited source for each link.](docs/assets/dashboard/shared-guided-lookup.png)](docs/assets/dashboard/shared-guided-lookup.png)
 
-[Windows ZIP](docs/setup.md#install-the-windows-zip) · [Linux image](docs/setup.md#try-personal-search-in-the-linux-image) · [Build from source](docs/setup.md#install-from-this-repository) · [v1.3.1 release](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.1)
+*A separate three-hop example in the shared operator console. Each link opens its source passage.* [Try Guided Lookup](infra/review/README.md#confirm-a-read-only-lookup)
 
-Start with local Markdown and text search. The default build needs no model or database service.
+## What you build on
+
+AnyRAG gives you an index that tracks source revisions, search that returns exact passages, and a way to reopen the evidence. Sync retires citations from edited or deleted sources. Shared deployments check current access on citation reads and reconcile sources and grants before serving a restored index.
+
+[![One evidence pipeline with optional document readers, semantic retrieval, reviewed relationships, signed access, and recovery.](docs/assets/anyrag-setup.svg)](docs/architecture.md)
+
+Choose file readers, retrieval, and answer models as your workload needs them. Reuse the same source and citation contracts as you add components. [Explore the architecture and SDK](docs/architecture.md)
+
+## When is RAG worth it?
+
+Open the source file for a one-off question about a known document. Use an index when questions recur across changing files or readers need citations they can reopen. Add Graph RAG when a conclusion depends on relationships you can trace and check. [Choose a setup for your workload](docs/field-guide.md#decision-tree)
+
+## Set it up with an agent
+
+Give your coding agent this repo and a question you can verify.
+
+```text
+Set up AnyRAG for my Obsidian vault.
+Keep processing local and show me
+how to reopen one citation.
+```
+
+```text
+Set up private Graph RAG for our
+engineering docs. Restrict access by
+collection and cite each dependency.
+```
+
+[Agent instructions](AGENTS.md) · [Example setup conversation](docs/agent-setup-example.md)
 
 ## Build and deploy
 
-For a team, use the [single-host Linux runbook](infra/private-vm.md). For cloud, start from the [AWS infrastructure reference](infra/aws-deployment.md#deployment-architecture) or adapt the [deployment recipes](infra/README.md) to your provider.
-
-[Architecture and SDK](docs/architecture.md) · [Graph RAG pipeline](docs/architecture.md#full-graph-rag-pipeline) · [Verification](docs/evidence.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+[Private Linux runbook](infra/private-vm.md) · [Deployment recipes](infra/README.md) · [Verification](docs/evidence.md) · [Release notes](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.1) · [Security](SECURITY.md) · [MIT license](LICENSE)

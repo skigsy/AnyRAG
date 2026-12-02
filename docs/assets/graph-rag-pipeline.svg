@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1258" viewBox="0 0 1440 1258" role="img" aria-labelledby="title desc">
 <title id="title">Full Graph RAG pipeline</title>
-<desc id="desc">Indexing ingests sources, parses and chunks text with anchors, embeds text and extracts typed assertions, then publishes active evidence to SQLite. A request verifies shared access, retrieves lexical or vector seeds, walks permitted edges, and resolves active source passages. Scope is checked again before model processing and response. A custom reranker can refine candidates. Evidence can be returned directly or used to generate a cited answer. Neptune is an optional opaque projection. pgvector and permission-scoped community reports require integrations.</desc>
+<desc id="desc">Indexing parses sources with anchors, optionally embeds text, and prepares quoted relationship proposals. Publication applies the graph review policy before committing active evidence to SQLite. Edges requiring approval stay pending until approved. A request verifies shared access, retrieves candidates, follows permitted edges, and resolves active source passages. Optional in-process reranking uses authorized candidates. Evidence can be returned directly or used to generate a cited answer. Model calls can send text off-host when hosted. Neptune is an optional opaque projection. pgvector and permission-scoped community reports require integrations.</desc>
 <defs>
   <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#2b2429"/></pattern>
   <linearGradient id="band" x2="1" y2="0"><stop stop-color="#2c1d20"/><stop offset="1" stop-color="#12161b"/></linearGradient>
@@ -52,13 +52,13 @@
 <text x="418" y="368" class="detail">Keep literal source anchors</text>
 <rect x="744" y="248" width="296" height="140" rx="9" class="card"/>
 <text x="762" y="277" class="label">ENRICH</text>
-<text x="762" y="313" class="cardTitle">Embed and extract</text>
+<text x="762" y="313" class="cardTitle">Prepare candidates</text>
 <text x="762" y="343" class="detail">Optional embedding model</text>
-<text x="762" y="368" class="detail">Typed edges with exact quotes</text>
+<text x="762" y="368" class="detail">Quoted relation proposals</text>
 <rect x="1088" y="248" width="296" height="140" rx="9" class="card"/>
-<text x="1106" y="277" class="label">COMMIT</text>
+<text x="1106" y="277" class="label">REVIEW / COMMIT</text>
 <text x="1106" y="313" class="cardTitle">Publish revision</text>
-<text x="1106" y="343" class="detail">Activate new text and edges</text>
+<text x="1106" y="343" class="detail">Apply review policy first</text>
 <text x="1106" y="368" class="detail">Retire superseded evidence</text>
 <path d="M352 318H396" class="arrow"/>
 <path d="M696 318H740" class="arrow"/>
@@ -113,15 +113,15 @@
 <text x="74" y="923" class="detail">Check grants and revisions</text>
 <text x="74" y="948" class="detail">Before model input</text>
 <rect x="400" y="828" width="296" height="140" rx="9" class="card extension"/>
-<text x="418" y="857" class="label silver">06  /  CUSTOM · EGRESS</text>
+<text x="418" y="857" class="label silver">06  /  OPTIONAL · LOCAL</text>
 <text x="418" y="893" class="cardTitle">Rerank candidates</text>
-<text x="418" y="923" class="detail">Optional relevance model</text>
-<text x="418" y="948" class="detail">Use authorized passages</text>
+<text x="418" y="923" class="detail">In-process relevance model</text>
+<text x="418" y="948" class="detail">Use authorized candidates</text>
 <rect x="744" y="828" width="296" height="140" rx="9" class="card"/>
-<text x="762" y="857" class="label">07  /  OPTIONAL · EGRESS</text>
+<text x="762" y="857" class="label">07  /  OPTIONAL · MODEL</text>
 <text x="762" y="893" class="cardTitle">Draft an answer</text>
 <text x="762" y="923" class="detail">Recheck scope before call</text>
-<text x="762" y="948" class="detail">Treat passages as data</text>
+<text x="762" y="948" class="detail">Hosted calls can send text</text>
 <rect x="1088" y="828" width="296" height="140" rx="9" class="card"/>
 <text x="1106" y="857" class="label">08  /  RETURN</text>
 <text x="1106" y="893" class="cardTitle">Verify and return</text>
