@@ -16,7 +16,6 @@ const MAX_CATALOG_IDS: usize = 4;
 const MAX_HOPS: usize = 2;
 const MAX_ADDITIONS: usize = 32;
 const MAX_CHECKS: usize = 1_000;
-#[cfg(feature = "shared")]
 const MAX_DELIVERED_PATHS: usize = 16;
 pub(crate) const LOCAL_REVIEW_FINGERPRINT_PREFIX: &str = "review-v1:";
 const EXTRACTED_UNVERIFIED: &str = "extracted_unverified";
@@ -1550,6 +1549,15 @@ pub(crate) fn delivered_paths(
     question: &str,
     evidence: &[&Value],
 ) -> Result<Value> {
+    complete_paths(db, question, evidence, false)
+}
+
+pub(crate) fn complete_paths(
+    db: &Connection,
+    question: &str,
+    evidence: &[&Value],
+    local_review: bool,
+) -> Result<Value> {
     use std::collections::BTreeMap;
 
     struct Step {
@@ -1561,19 +1569,30 @@ pub(crate) fn delivered_paths(
         .iter()
         .filter_map(|row| Some((row["chunk_id"].as_str()?, *row)))
         .collect();
-    if citations.is_empty() || ProvenanceSql::read(db)?.join.is_empty() {
+    if citations.is_empty() {
         return Ok(json!({"paths": [], "truncated": false}));
     }
+    let provenance = ProvenanceSql::read(db)?;
+    let (join, version, status) = if !provenance.join.is_empty() {
+        (
+            "JOIN graph_edge_provenance gp ON gp.edge_id=a.edge_id",
+            "gp.policy_version",
+            provenance.status,
+        )
+    } else if local_review && provenance.status == "'reviewed'" {
+        ("", "NULL", provenance.status)
+    } else {
+        return Ok(json!({"paths": [], "truncated": false}));
+    };
     let ids = serde_json::to_string(&citations.keys().collect::<Vec<_>>())?;
-    let mut statement = db.prepare(
+    let mut statement = db.prepare(&format!(
         "SELECT a.edge_id,a.subject,a.subject_key,a.predicate,a.object,a.object_key,a.quote,
-                a.quote_start,a.quote_end,c.chunk_id,s.source_hash,gp.policy_version,
-                CASE WHEN gp.rule IS NULL THEN 'reviewed' ELSE 'declared' END
+                a.quote_start,a.quote_end,c.chunk_id,s.source_hash,{version},{status}
          FROM json_each(?1) ids JOIN chunks c ON c.chunk_id=ids.value
          JOIN graph_assertions a ON a.chunk_row=c.row_id JOIN sources s USING(source_id)
-         JOIN graph_edge_provenance gp ON gp.edge_id=a.edge_id
+         {join}
          ORDER BY a.edge_id LIMIT ?2",
-    )?;
+    ))?;
     let mut rows = statement.query(params![ids, MAX_CHECKS as i64 + 1])?;
     let mut outgoing = BTreeMap::<String, Vec<Step>>::new();
     let mut examined = 0;
@@ -1608,17 +1627,20 @@ pub(crate) fn delivered_paths(
             continue;
         }
         let assertion_status: String = row.get(12)?;
+        if !matches!(assertion_status.as_str(), "declared" | "reviewed") {
+            continue;
+        }
         let assertion = json!({"edge_id": row.get::<_, String>(0)?, "subject": row.get::<_, String>(1)?,
             "predicate": row.get::<_, String>(3)?, "object": row.get::<_, String>(4)?,
             "quote": quote, "start": start, "end": end});
-        if contradicts_direction(citation, &assertion) {
+        if assertion_direction(citation, &assertion) == DirectionSupport::Reversed {
             continue;
         }
         let subject_key: String = row.get(2)?;
         outgoing.entry(subject_key).or_default().push(Step {
             target: row.get(5)?,
             proof: json!({"assertion": assertion, "chunk_id": chunk, "revision": citation["revision"],
-                "assertion_status": assertion_status, "policy_version": row.get::<_, i64>(11)?}),
+                "assertion_status": assertion_status, "policy_version": row.get::<_, Option<i64>>(11)?}),
         });
     }
 
@@ -1660,6 +1682,106 @@ pub(crate) fn delivered_paths(
         }
     }
     Ok(json!({"paths": paths, "truncated": truncated}))
+}
+
+pub(crate) struct PathProtection {
+    pub(crate) hops: usize,
+    #[cfg(feature = "shared")]
+    pub(crate) prefix: usize,
+}
+
+/// Admit one verified maximal path together with the strongest direct hits.
+/// The candidate list has already been scoped and checked in the index.
+pub(crate) fn protect_path(
+    question: &str,
+    evidence: &mut Vec<Value>,
+    candidates: &[Value],
+    proof: &Value,
+    collection: Option<&str>,
+    policy_version: Option<i64>,
+    limit: usize,
+) -> Option<PathProtection> {
+    let same_passage = |a: &Value, b: &Value| {
+        a["chunk_id"] == b["chunk_id"]
+            && a["revision"] == b["revision"]
+            && a["collection"] == b["collection"]
+    };
+    let key = entity_key(question);
+    let ids: Vec<_> = key.split_whitespace().filter(|id| catalog_id(id)).collect();
+    let protected: Vec<_> = evidence
+        .iter()
+        .take(limit)
+        .enumerate()
+        .filter_map(|(rank, item)| {
+            let protected = rank < limit.div_ceil(2)
+                || item["ranking"]["current_revision_match"] == true
+                || item["ranking"]["method"] == "native_table"
+                || (!ids.is_empty()
+                    && item["text"].as_str().is_some_and(|text| {
+                        let key = entity_key(text);
+                        ids.iter().any(|id| mentions(&key, id))
+                    }));
+            protected.then_some(item)
+        })
+        .collect();
+    let mut paths: Vec<_> = proof["paths"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_array)
+        .filter(|steps| {
+            (2..=3).contains(&steps.len())
+                && steps
+                    .iter()
+                    .all(|step| step["policy_version"].as_i64() == policy_version)
+        })
+        .collect();
+    paths.sort_by_key(|steps| std::cmp::Reverse(steps.len()));
+    for steps in &paths {
+        if paths
+            .iter()
+            .any(|longer| longer.len() > steps.len() && longer.starts_with(steps))
+        {
+            continue;
+        }
+        let Some(hits) = steps
+            .iter()
+            .map(|step| {
+                evidence.iter().chain(candidates).find(|item| {
+                    item["collection"].as_str() == collection
+                        && item["chunk_id"] == step["chunk_id"]
+                        && item["revision"] == step["revision"]
+                })
+            })
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        let mut selected = protected.clone();
+        for hit in hits {
+            if !selected.iter().any(|item| same_passage(item, hit)) {
+                selected.push(hit);
+            }
+        }
+        let prefix = selected.len();
+        if prefix > limit {
+            continue;
+        }
+        for hit in evidence.iter() {
+            if selected.len() == limit {
+                break;
+            }
+            if !selected.iter().any(|item| same_passage(item, hit)) {
+                selected.push(hit);
+            }
+        }
+        *evidence = selected.into_iter().cloned().collect();
+        return Some(PathProtection {
+            hops: steps.len(),
+            #[cfg(feature = "shared")]
+            prefix,
+        });
+    }
+    None
 }
 
 fn expand_using(
@@ -1942,6 +2064,72 @@ mod tests {
 
     fn vocab() -> [String; 1] {
         ["uses".into()]
+    }
+
+    #[test]
+    fn local_graph_protection_uses_reviewed_current_paths_and_never_a_prefix() {
+        let mut db = index();
+        let route = [
+            ("a", "Cedar Pump", "Relay Kit", "Cedar Pump uses Relay Kit."),
+            ("b", "Relay Kit", "Fuse Panel", "Relay Kit uses Fuse Panel."),
+            (
+                "c",
+                "Fuse Panel",
+                "Line Monitor",
+                "Fuse Panel uses Line Monitor.",
+            ),
+        ];
+        for (id, _, _, text) in route {
+            add_chunk(&db, id, text, 0, None);
+        }
+        let tx = db.transaction().unwrap();
+        let question = "What does Cedar Pump use?";
+        let path_hits: Vec<_> = route
+            .iter()
+            .map(|(id, _, _, text)| json!({"chunk_id": id, "revision": id, "source_hash": id, "start": 0, "text": text}))
+            .collect();
+        let path_evidence: Vec<_> = path_hits.iter().collect();
+        for fingerprint in ["ordinary-extraction", "review-v1:fixture"] {
+            configure(&tx, fingerprint).unwrap();
+            for (id, subject, object, text) in route {
+                assert!(
+                    publish(
+                        &tx,
+                        id,
+                        fingerprint,
+                        &vocab(),
+                        &[edge(subject, object, text)]
+                    )
+                    .unwrap()
+                );
+            }
+            let proof = complete_paths(&tx, question, &path_evidence, true).unwrap();
+            let mut evidence = vec![
+                path_hits[0].clone(),
+                json!({"chunk_id":"best-direct", "revision":"fixture"}),
+                json!({"chunk_id":"tail-direct", "revision":"fixture"}),
+            ];
+            let original = evidence.clone();
+            assert!(
+                protect_path(question, &mut evidence, &path_hits, &proof, None, None, 3).is_none()
+            );
+            assert_eq!(evidence, original);
+            let hops = protect_path(question, &mut evidence, &path_hits, &proof, None, None, 4)
+                .map(|protection| protection.hops);
+            if fingerprint == "review-v1:fixture" {
+                assert_eq!(hops, Some(3));
+                assert_eq!(
+                    evidence
+                        .iter()
+                        .map(|hit| hit["chunk_id"].as_str().unwrap())
+                        .collect::<Vec<_>>(),
+                    ["a", "best-direct", "b", "c"]
+                );
+            } else {
+                assert_eq!(hops, None);
+                assert_eq!(evidence, original);
+            }
+        }
     }
 
     #[cfg(feature = "shared")]

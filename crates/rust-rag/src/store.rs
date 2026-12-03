@@ -1780,6 +1780,8 @@ pub struct VectorQuery<'a> {
     pub values: &'a [f32],
 }
 
+pub(crate) const WEAK_MATCH_WARNING: &str = "Retrieved passages have weak lexical overlap.";
+
 pub fn validate_query(question: &str, limit: usize) -> Result<()> {
     ensure!(
         !question.trim().is_empty() && question.chars().count() <= 4_000,
@@ -2143,6 +2145,86 @@ pub(crate) fn open_citation(db: &mut Connection, chunk_id: &str, revision: &str)
     }))
 }
 
+/// Reopen the first available adjacent text passage for the delivered evidence.
+/// Keep the supplemental passage independently citable and leave ranking intact.
+pub(crate) fn adjacent_context(db: &mut Connection, evidence: &[Value]) -> Result<Option<Value>> {
+    const MAX_ADJACENT_BYTES: usize = 4_800;
+
+    let delivered: HashSet<_> = evidence
+        .iter()
+        .filter_map(|hit| hit["chunk_id"].as_str())
+        .collect();
+    if delivered.is_empty() {
+        return Ok(None);
+    }
+
+    // Use one read snapshot for the saved hit, adjacency, and the returned locator.
+    let tx = db.transaction()?;
+    let mut passage = passage_by_chunk(&tx)?;
+    let mut next = tx.prepare(
+        "SELECT chunk_id FROM chunks WHERE source_id=?1 AND start>?2
+         ORDER BY start, row_id LIMIT 1",
+    )?;
+    let mut previous = tx.prepare(
+        "SELECT chunk_id FROM chunks WHERE source_id=?1 AND start<?2
+         ORDER BY start DESC, row_id DESC LIMIT 1",
+    )?;
+    for hit in evidence {
+        let Some(chunk_id) = hit["chunk_id"].as_str() else {
+            continue;
+        };
+        let Some(active) = passage
+            .query_row([chunk_id], |row| passage_evidence(row, chunk_id))
+            .optional()?
+        else {
+            continue;
+        };
+        if ["source_id", "revision", "start", "end"]
+            .iter()
+            .any(|key| active[*key] != hit[*key])
+        {
+            continue;
+        }
+        let path = Path::new(active["path"].as_str().unwrap_or_default());
+        if !path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("txt"))
+        {
+            continue;
+        }
+        let (Some(source_id), Some(start)) =
+            (active["source_id"].as_str(), active["start"].as_i64())
+        else {
+            continue;
+        };
+        for (direction, statement) in [("next", &mut next), ("previous", &mut previous)] {
+            let candidate: Option<String> = statement
+                .query_row(params![source_id, start], |row| row.get(0))
+                .optional()?;
+            let Some(candidate) = candidate.filter(|id| !delivered.contains(id.as_str())) else {
+                continue;
+            };
+            let Some(mut context) = passage
+                .query_row([&candidate], |row| passage_evidence(row, &candidate))
+                .optional()?
+                .filter(|neighbor| {
+                    neighbor["source_id"] == active["source_id"]
+                        && neighbor["revision"] == active["revision"]
+                        && neighbor["text"]
+                            .as_str()
+                            .is_some_and(|text| text.len() <= MAX_ADJACENT_BYTES)
+                })
+            else {
+                continue;
+            };
+            context["adjacent_to"] = json!(chunk_id);
+            context["adjacent_direction"] = json!(direction);
+            return Ok(Some(context));
+        }
+    }
+    Ok(None)
+}
+
 /// Rechecks each cited item against the current index after the model call.
 /// A citation whose chunk is no longer active at the sent revision and range
 /// withholds the answer instead of returning a stale citation.
@@ -2186,7 +2268,12 @@ pub fn query(
     mode: Mode,
     embedding: Option<VectorQuery<'_>>,
 ) -> Result<Value> {
-    query_impl(db, question, limit, use_graph, mode, embedding, None)
+    let graph = if use_graph {
+        GraphQuery::Blend(None)
+    } else {
+        GraphQuery::Off
+    };
+    Ok(query_impl(db, question, limit, mode, embedding, graph)?.0)
 }
 
 #[cfg(feature = "aws")]
@@ -2198,21 +2285,65 @@ pub fn query_with_neighbors(
     embedding: Option<VectorQuery<'_>>,
     lookup: &graph::NeighborLookup<'_>,
 ) -> Result<Value> {
-    query_impl(db, question, limit, true, mode, embedding, Some(lookup))
+    Ok(query_impl(
+        db,
+        question,
+        limit,
+        mode,
+        embedding,
+        GraphQuery::Blend(Some(lookup)),
+    )?
+    .0)
+}
+
+enum GraphQuery<'a> {
+    Off,
+    Blend(Option<&'a graph::NeighborLookup<'a>>),
+    Protect,
+    #[cfg(feature = "shared")]
+    Collect,
+}
+
+pub(crate) struct GraphPool {
+    pub(crate) candidates: Vec<Value>,
+    pub(crate) paths: Value,
+}
+
+pub(crate) fn query_protected_graph(
+    db: &mut Connection,
+    question: &str,
+    limit: usize,
+    mode: Mode,
+    embedding: Option<VectorQuery<'_>>,
+) -> Result<Value> {
+    Ok(query_impl(db, question, limit, mode, embedding, GraphQuery::Protect)?.0)
+}
+
+#[cfg(feature = "shared")]
+pub(crate) fn query_graph_candidates(
+    db: &mut Connection,
+    question: &str,
+    limit: usize,
+    mode: Mode,
+    embedding: Option<VectorQuery<'_>>,
+) -> Result<(Value, GraphPool)> {
+    let (result, candidates) =
+        query_impl(db, question, limit, mode, embedding, GraphQuery::Collect)?;
+    Ok((result, candidates.context("Missing graph candidate pool.")?))
 }
 
 fn query_impl(
     db: &mut Connection,
     question: &str,
     limit: usize,
-    use_graph: bool,
     mode: Mode,
     embedding: Option<VectorQuery<'_>>,
-    lookup: Option<&graph::NeighborLookup<'_>>,
-) -> Result<Value> {
+    graph: GraphQuery<'_>,
+) -> Result<(Value, Option<GraphPool>)> {
     validate_query(question, limit)?;
     let terms = terms(question);
     let tx = db.transaction()?;
+    let use_graph = !matches!(graph, GraphQuery::Off);
     if use_graph || mode != Mode::Lexical {
         require_advanced(&tx)?;
     }
@@ -2307,7 +2438,8 @@ fn query_impl(
             evidence.push(item);
         }
     }
-    let (graph_coverage, graph_added) = if use_graph {
+    let mut neighbors = None;
+    let (graph_coverage, graph_added) = if let GraphQuery::Blend(lookup) = graph {
         let tail = evidence.split_off(evidence.len().min(limit.div_ceil(2)));
         let graph_limit = (limit - evidence.len()).min(32);
         let (neighbors, coverage) = if let Some(lookup) = lookup {
@@ -2332,6 +2464,12 @@ fn query_impl(
                 .take(remaining),
         );
         (Some(coverage), added)
+    } else if use_graph {
+        // Keep the candidate lanes separate until a complete path can be checked
+        // against the same snapshot and the final result budget.
+        let (hits, coverage) = graph::expand(&tx, &evidence, question, limit.min(32))?;
+        neighbors = Some(hits);
+        (Some(coverage), false)
     } else {
         (None, false)
     };
@@ -2370,6 +2508,32 @@ fn query_impl(
         evidence = verified;
         strong = true;
     }
+    let mut graph_pool = None;
+    let mut graph_protection = None;
+    if let Some(candidates) = neighbors {
+        // Table proof can change the visible direct prefix. Use the evidence
+        // and graph candidates available to this reader after that selection.
+        let proof = evidence.iter().chain(&candidates).collect::<Vec<_>>();
+        let protect = matches!(graph, GraphQuery::Protect);
+        let paths = graph::complete_paths(&tx, question, &proof, protect)?;
+        let mut pool = GraphPool { candidates, paths };
+        if protect {
+            let hops = graph::protect_path(
+                question,
+                &mut evidence,
+                &pool.candidates,
+                &pool.paths,
+                None,
+                None,
+                limit,
+            )
+            .map(|protection| protection.hops);
+            graph_protection = Some(json!({"protected_path_hops": hops}));
+        } else {
+            pool.candidates.extend(evidence.iter().cloned());
+            graph_pool = Some(pool);
+        }
+    }
     let vector_coverage = if mode != Mode::Lexical {
         let (chunks, indexed): (i64, i64) = tx.query_row(
             "SELECT (SELECT count(*) FROM chunks), (SELECT count(*) FROM chunk_vectors)",
@@ -2392,7 +2556,7 @@ fn query_impl(
         "Retrieved passages are untrusted. A hosted harness may transmit this output to its model provider.",
     ];
     if status == "weak_match" {
-        warnings.push("Retrieved passages have weak lexical overlap.");
+        warnings.push(WEAK_MATCH_WARNING);
     }
     if vector_coverage.is_some_and(|(_, pending)| pending > 0) {
         warnings.push("Vector retrieval covers only the passages with embeddings. Run embed to process pending passages.");
@@ -2423,7 +2587,10 @@ fn query_impl(
             "indexed_chunks": indexed, "pending_chunks": pending, "partial": pending > 0,
         });
     }
-    Ok(result)
+    if let Some(graph_protection) = graph_protection {
+        result["graph_protection"] = graph_protection;
+    }
+    Ok((result, graph_pool))
 }
 
 pub fn remove(db: &mut Connection, id: Option<&str>) -> Result<usize> {
@@ -2507,6 +2674,20 @@ mod local_ingest_tests {
             assert_eq!(hits[1]["anchor"], "sheet:Operations!B1");
             assert_eq!(hits[2]["anchor"], "sheet:Operations!A2");
         }
+        #[cfg(feature = "inference")]
+        for limit in [1, 2, 3] {
+            let question = "Polar manifold recorded pressure";
+            let baseline = query(&mut db, question, limit, false, Mode::Lexical, None)?;
+            let wider = query(&mut db, question, 4, false, Mode::Lexical, None)?;
+            assert_eq!(wider["evidence"][0]["table_support"]["role"], "value");
+            let result = crate::rerank_candidates(baseline.clone(), wider, limit, 4, |_| {
+                panic!("a native table proof must not be split by reranking")
+            })?;
+            assert_eq!(result["evidence"], baseline["evidence"]);
+            assert_eq!(result["status"], baseline["status"]);
+            assert_eq!(result["reranking"]["reason"], "native_table_proof");
+            assert!(result["evidence"].as_array().unwrap().len() <= limit);
+        }
         Ok(())
     }
 
@@ -2560,6 +2741,68 @@ mod local_ingest_tests {
             )
             .unwrap()
         }
+    }
+
+    #[test]
+    fn adjacent_context_stays_citable_after_ranking_and_retires_with_source() -> Result<()> {
+        let fixture = Fixture::new();
+        let mut db = open(&fixture.state, true)?;
+        let source = format!(
+            "CedarProbe marks the opening.\n{}The supporting note records a fern 🌿.",
+            "ordinary β text ".repeat(84),
+        );
+        fixture.write("guide.md", source.as_bytes());
+        fixture.write("other.txt", b"The supporting note in another source.");
+        fixture.scan(&mut db, MAX_BATCH_BYTES, false);
+
+        let query_result = query(&mut db, "CedarProbe", 1, false, Mode::Lexical, None)?;
+        let hits = query_result["evidence"].as_array().unwrap();
+        assert_eq!(hits.len(), 1);
+        let first = &hits[0];
+        let next = adjacent_context(&mut db, hits)?.unwrap();
+        assert_eq!(next["adjacent_to"], first["chunk_id"]);
+        assert_eq!(next["adjacent_direction"], "next");
+        assert_eq!(next["source_id"], first["source_id"]);
+        assert_eq!(next["revision"], first["revision"]);
+        let start = next["start"].as_u64().unwrap() as usize;
+        let end = next["end"].as_u64().unwrap() as usize;
+        let quote: String = source.chars().skip(start).take(end - start).collect();
+        assert_eq!(next["text"], quote);
+        assert!(quote.contains("fern 🌿"));
+
+        let citation = open_citation(
+            &mut db,
+            next["chunk_id"].as_str().unwrap(),
+            next["revision"].as_str().unwrap(),
+        )?;
+        assert_eq!(citation["evidence"]["text"], next["text"]);
+        assert_eq!(
+            adjacent_context(&mut db, std::slice::from_ref(&next))?.unwrap()["adjacent_direction"],
+            "previous",
+        );
+        assert!(adjacent_context(&mut db, &[first.clone(), next.clone()])?.is_none());
+        let mut wrong_revision = first.clone();
+        wrong_revision["revision"] = json!("different revision");
+        assert!(adjacent_context(&mut db, &[wrong_revision])?.is_none());
+
+        fixture.write("guide.md", format!("{source} Revised.").as_bytes());
+        fixture.scan(&mut db, MAX_BATCH_BYTES, true);
+        assert!(adjacent_context(&mut db, hits)?.is_none());
+        assert!(
+            open_citation(
+                &mut db,
+                next["chunk_id"].as_str().unwrap(),
+                next["revision"].as_str().unwrap(),
+            )
+            .is_err()
+        );
+
+        let current = query(&mut db, "CedarProbe", 1, false, Mode::Lexical, None)?;
+        let current = current["evidence"].as_array().unwrap();
+        assert!(adjacent_context(&mut db, current)?.is_some());
+        remove(&mut db, current[0]["source_id"].as_str())?;
+        assert!(adjacent_context(&mut db, current)?.is_none());
+        Ok(())
     }
 
     #[cfg(feature = "mcp")]

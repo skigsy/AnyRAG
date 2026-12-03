@@ -153,6 +153,25 @@ Use `"expected":[]` for a query whose retrieval result should be empty. Any retu
 
 This optional check uses lexical retrieval and existing graph evidence. It makes no embedding or answer-model calls. Use it to evaluate support for known questions. Use separate checks for generated answers and authorized shared access. [Evaluation guide](rag-reference.md#evaluate-the-failing-stage)
 
+### Compare retrieval options on the same questions
+
+Use a source build with `inference`. First index the folder and prepare a compatible [embedding index](#local-semantic-search), [local reranker profile](#local-personal-reranking), and [local graph](#local-graph-for-declared-relationships). Use the same JSONL cases from the checker above.
+
+```sh
+rust-rag --state-dir "$state" check-retrieval "$cases" --compare \
+  --limit 5 --candidate-depth 20 --evidence-bytes 49152 \
+  --model-cache "$cache" --ort-library "$ort" --ort-sha256 "$ort_sha256" \
+  --reranker-profile "$reranker_profile" --protect-graph-paths --json
+```
+
+The comparison uses the same final passage and byte limits for each arm. It reports where every expected excerpt made it through, what changed relative to the paired baseline, and any reranker fallback. Timings cover the retrieval stages inside the comparison. The overfetch arm takes a larger hybrid candidate pool before applying the final limits. Its reranked pair starts from those same candidates. The protected graph arm compares against ordinary graph search. Check missed excerpts, exact identifiers, and complete multi-hop cases before selecting a configuration. A result with `status: misses` still includes the full report and exits with a nonzero status. Only `--embedding-endpoint` sends the question to a configured embedding service. The comparison runs without an answer model.
+
+### Include one neighboring passage
+
+On a personal Markdown or text index, use the current source build and add `--adjacent-context` to `query` if you need to see supporting text next to a selected result. The optional `adjacent_evidence` field holds one additional passage from the same active source revision, with up to 4,800 bytes of text. Reopen it using its own `chunk_id` and `revision`.
+
+Keep ordinary results in their original order. If you hand both fields to a reader, count the neighboring passage in the reader's context budget. A JSON `null` means the delivered results had no eligible neighboring passage.
+
 ## Local graph for declared relationships
 
 Use the `model,inference` features and a private advanced index for this owner-local setup. Start with explicit relationships such as “Aster Panel depends on Vale Relay” so each graph hop has its own source. Point the [chat profile](../infra/model-endpoint.example.json) at your trusted local model and choose the relations relevant to your workload. The documented Windows Vulkan and Linux CPU comparisons use pinned Qwen3-4B and [local BGE embeddings](#local-semantic-search). [Runtime, model and benchmark pins](evidence.md#reproduce-the-mixed-graph-quality-run)
@@ -163,6 +182,8 @@ rust-rag --state-dir /private/index query "Which controller depends on the relay
 ~~~
 
 Ingest the sources and run `embed` first. Use the actual platform library file path for `--ort-library`. Repeat the query without `--graph` and check both citations. Explicit source text still needs a direction check when the edge comes from a model. For broader prose, compare a stronger local or approved hosted extractor on a separate index. If a value or relation exists in authoritative records, use the record lookup first.
+
+For direct and graph evidence in the same result, try `query --graph --protect-graph-paths` with the current source build. It protects leading direct evidence and reserves a complete reviewed or declared path when its exact citations fit the result limit. The local CLI uses protected graph selection without a reranker. A signed typed-graph service also accepts `"protect_graph_paths": true` in its query JSON. In that mode, the shared reranker can order selected passages while keeping the protected group together. Answer delivery applies its own context budget and reports a path only when it delivers every required citation.
 
 ### Opt into source-first extraction
 
@@ -410,6 +431,16 @@ rust-rag --state-dir /private/rust-rag-index mcp --reranker-profile /private/rer
 
 For MCP, append `--reranker-profile` and the profile path to the server's launch arguments, then add `"rerank":true` to a search call. The request can retrieve up to 20 candidates. Ettin scores at most the first 15. The response preserves complete citation objects, including PDF page and offsets, and reports `reranking.status`. A fallback returns the original candidate order.
 
+With the current source build, pair `--candidate-depth` with a local reranker profile to compare a larger first-stage candidate pool while keeping the final result limit fixed.
+
+```sh
+rust-rag --state-dir "$state" query "Find the maintenance procedure" --mode hybrid \
+  --model-cache "$cache" --ort-library "$ort" --ort-sha256 "$ort_sha256" \
+  --reranker-profile "$reranker_profile" --candidate-depth 20 --limit 5 --json
+```
+
+Inspect `candidate_selection` for the configured depth, fetched count, returned count, and whether the output used the wider reranked pool or the normal top results. A fallback keeps the normal top results. Native table proofs stay together. Use the comparison command to distinguish gains from retrieving more candidates and gains from reordering the same pool.
+
 ## Personal notes and shared deployments
 
 For team use, choose a trusted OIDC issuer and enforce grants with the [shared profile](../infra/shared.profile.example.json) and [private VM runbook](../infra/private-vm.md). For company Graph RAG, use `rust-rag plan company --json` to start with the portable shared service and select a target. The [deployment recipes](../infra/README.md#deployment-targets) describe host and provider requirements. The [reference](rag-reference.md) explains adapters you can integrate, including pgvector and rerankers.
@@ -487,6 +518,20 @@ Before replacing a binary, record its version and features with `rust-rag capabi
 If you need to roll back a personal index after a schema upgrade, stop the new binary and run the previous binary against the verified pre-upgrade state. For shared rollback, keep client traffic closed while you start the previous image with its compatible profile and state, then restore, reconcile, and verify current sources and grants. An extractor change can alter the deployment fingerprint even when the endpoint URL and model name stay the same. Use a fresh index for the new image if `service-doctor` rejects the previous state. [Shared upgrade and recovery procedure](../infra/private-vm.md#upgrade-or-roll-back-the-service)
 
 To remove a Cargo-installed executable, run `cargo uninstall rust-rag`. For a copied executable, remove the program from its install location and remove any PATH entry you added. For a shared image, stop the service and follow the host’s deployment teardown. Manage indexes, model caches, exports, and backups through their separate retention procedures.
+
+### Search a decision timeline
+
+Keep the current document in its normal index. For decisions that need a searchable history, save explicitly approved versions as separate, dated Markdown files in a private history folder. Include the same decision identifier, the effective date, and the recorded decision in each file. Use a separate state directory so a current-document search uses the current source by default.
+
+```sh
+rust-rag --state-dir "$history_index" init --json
+rust-rag --state-dir "$history_index" ingest "$dated_versions" --json
+rust-rag --state-dir "$history_index" query "DEC-142" --limit 10 --json
+```
+
+Read the effective dates and reopen each quote using its returned chunk ID and revision. Query results are ranked by relevance. Use the dates in the sources to put them in chronological order. The filename can record when a snapshot was saved. Use the date stated in the document for when the decision took effect.
+
+Apply retention to the dated files explicitly. Delete the snapshot that should expire, run `ingest "$dated_versions" --sync --require-complete` against the history index, and verify that its old citation no longer opens. Manage copies in backups and exports separately. In a shared deployment, give history its own collection grants and check that clients scope current-state searches to the current collection.
 
 ## Privacy
 

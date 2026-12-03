@@ -1033,6 +1033,182 @@ fn company_graph_decision(proposal: &Value, decision: &str, key: &str) -> Value 
 }
 
 #[test]
+fn protected_graph_query_keeps_direct_evidence_and_whole_current_paths() {
+    let model = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let fixture = Fixture::new(Some(&model.server_addr().to_string()), false);
+    let mut profile: Value = serde_json::from_slice(&fs::read(&fixture.profile).unwrap()).unwrap();
+    profile["graph"]["extractor"] = json!("chat");
+    fs::write(&fixture.profile, profile.to_string()).unwrap();
+    let answer_config = fixture.root.path().join("answer.json");
+    let mut config: Value = serde_json::from_slice(&fs::read(&answer_config).unwrap()).unwrap();
+    config["source_backed_graph_answers"] = json!(true);
+    fs::write(answer_config, config.to_string()).unwrap();
+    let source = fixture.root.path().join("open");
+    for (name, edge) in [
+        ("seed.md", "AX-421 | requires | BR-592"),
+        ("hop.md", "BR-592 | requires | FV-684"),
+        ("terminal.md", "FV-684 | requires | WX-427"),
+    ] {
+        fs::write(
+            source.join(name),
+            format!("```anyrag-relations\n{edge}\n```\n"),
+        )
+        .unwrap();
+    }
+    for (name, value) in [("register.md", "20"), ("notice.md", "22"), ("log.md", "24")] {
+        fs::write(source.join(name), format!("AX-421 pressure {value} kPa.")).unwrap();
+    }
+    let mut policy = json!({"schema_version":1,"version":2,"issuer":ISSUER,
+        "administrators":["admin"],"subjects":{"alice":["reader"]},
+        "collections":{"open":{"roles":["reader"],"endpoints":["chat"],
+            "graph_publication":{"trusted_paths":["seed.md","hop.md","terminal.md"],
+                "routine_predicates":["requires"],"high_impact_predicates":[],
+                "single_valued_predicates":["requires"]}},
+            "restricted":{"subjects":["bob"]}}});
+    fixture.write_policy(policy.clone());
+    let service = fixture.open();
+    with_http(&service, |address| {
+        assert_eq!(sync_company_graph(address, &model)["status"], "complete");
+        let question = "AX-421 pressure";
+        let search = |limit, graph, protect| {
+            let (status, result) = api(
+                address,
+                Some(ALICE.as_str()),
+                "/v1/query",
+                Some(json!({"question":question,"limit":limit,"graph":graph,
+                    "protect_graph_paths":protect})),
+            );
+            assert_eq!(status, 200, "{result}");
+            result
+        };
+
+        let direct = search(3, false, false);
+        let blended = search(3, true, false);
+        let protected = search(3, true, true);
+        assert_eq!(
+            protected["graph_protection"]["protected_path_hops"],
+            Value::Null
+        );
+        assert_eq!(protected["evidence"], direct["evidence"]);
+        assert_ne!(blended["evidence"], direct["evidence"]);
+        assert!(
+            blended["evidence"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|item| item["graph_support"].is_object())
+        );
+        assert!(
+            protected["graph_paths"]["open"]["paths"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+
+        let principal = service
+            .auth
+            .authenticate(Some(&format!("Bearer {}", ALICE.as_str())))
+            .ok()
+            .unwrap();
+        let request = serde_json::from_value(json!({
+            "question":question,"limit":6,"graph":true,"protect_graph_paths":true,"rerank":true,
+            "answer_endpoint":"chat"
+        }))
+        .unwrap();
+        let result = thread::scope(|scope| {
+            scope.spawn(|| {
+                let mut request = model.recv_timeout(Duration::from_secs(4)).unwrap().unwrap();
+                let body = model_input(&mut request);
+                assert!(!body.to_string().contains(PRIVATE_CANARY));
+                let input: Value =
+                    serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
+                let path = input["graph_paths"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(Value::as_array)
+                    .find(|steps| steps.len() == 3)
+                    .expect("the model received the complete protected path");
+                let evidence = input["evidence"].as_array().unwrap();
+                let citations: Vec<_> = path
+                    .iter()
+                    .map(|step| {
+                        assert!(evidence.iter().any(|item| item["id"] == step["id"]));
+                        &step["id"]
+                    })
+                    .collect();
+                let answer = json!({"status":"answered","answer":"WX-427","citations":citations})
+                    .to_string();
+                model_reply(
+                    request,
+                    json!({"choices":[{"finish_reason":"stop","message":{"content":answer}}]}),
+                );
+            });
+            service
+                .query_with_reranker(&principal, request, |_, evidence| {
+                    assert_eq!(evidence.len(), 6);
+                    evidence.reverse();
+                    json!({"status":"applied"})
+                })
+                .ok()
+                .unwrap()
+        });
+        assert_eq!(result["graph_protection"]["protected_path_hops"], 3);
+        let ids = |result: &Value| {
+            result["evidence"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|hit| hit["chunk_id"].clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&result), ids(&search(6, true, true)));
+        assert!(!result.to_string().contains(PRIVATE_CANARY));
+        let path = result["graph_paths"]["open"]["paths"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|path| path.as_array().is_some_and(|steps| steps.len() == 3))
+            .expect("the entire directed path survived reranking");
+        assert_eq!(result["answer"]["status"], "answered");
+        let path_ids: Vec<_> = path
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|step| &step["chunk_id"])
+            .collect();
+        assert_eq!(result["answer"]["citations"], json!(path_ids));
+        for step in path.as_array().unwrap() {
+            let citation = format!("/v1/evidence/{}", step["chunk_id"].as_str().unwrap());
+            let (status, reopened) = api(address, Some(ALICE.as_str()), &citation, None);
+            assert_eq!(status, 200, "{reopened}");
+            assert_eq!(reopened["evidence"]["revision"], step["revision"]);
+            assert!(
+                reopened["evidence"]["text"]
+                    .as_str()
+                    .unwrap()
+                    .contains(step["assertion"]["quote"].as_str().unwrap())
+            );
+        }
+        let terminal = format!("/v1/evidence/{}", path[2]["chunk_id"].as_str().unwrap());
+        fs::remove_file(source.join("terminal.md")).unwrap();
+        assert_eq!(sync_company_graph(address, &model)["status"], "complete");
+        assert_ne!(
+            search(6, true, true)["graph_protection"]["protected_path_hops"],
+            3
+        );
+        assert_eq!(api(address, Some(ALICE.as_str()), &terminal, None).0, 404);
+
+        policy["version"] = json!(3);
+        policy["subjects"]["alice"] = json!([]);
+        fixture.write_policy(policy);
+        let revoked = search(6, true, true);
+        assert_eq!(revoked["evidence"], json!([]));
+        assert!(revoked.get("graph_paths").is_none());
+    });
+}
+
+#[test]
 fn signed_relationship_checks_scope_and_every_current_binding() {
     const ROUTE: &str = "/v1/relationship";
     const ASK: &str = "/v1/relationship/ask";

@@ -1320,6 +1320,13 @@ impl Service {
                 "Choose a graph-enabled deployment.",
             ));
         }
+        if request.protect_graph_paths && (!graph || self.graph != GraphMode::Typed) {
+            return Err(ApiError::new(
+                400,
+                "GRAPH_PROTECTION",
+                "Path protection needs typed graph retrieval.",
+            ));
+        }
         let graph_policy = (graph && self.graph == GraphMode::Typed).then_some(&policy);
         let answer = request
             .answer_endpoint
@@ -1345,13 +1352,15 @@ impl Service {
             None
         };
         let mut candidates = Vec::new();
+        let mut graph_pools = Vec::new();
         let candidate_depth = limit;
         #[cfg(feature = "inference")]
-        let candidate_depth = if request.rerank && self.reranker.is_some() {
-            crate::inference::RERANK_DEPTH
-        } else {
-            candidate_depth
-        };
+        let candidate_depth =
+            if request.rerank && !request.protect_graph_paths && self.reranker.is_some() {
+                crate::inference::RERANK_DEPTH
+            } else {
+                candidate_depth
+            };
         let mut effective_mode = mode;
         let mut embedding_failure = None;
         let mut vector_indexed = 0;
@@ -1398,9 +1407,27 @@ impl Service {
                 fingerprint: embedding.fingerprint(),
                 values,
             });
-            #[cfg(feature = "aws")]
-            let result =
-                if let (Some(projection), Some(scopes)) = (&self.projection, &projection_scope) {
+            let result = if request.protect_graph_paths && traverse {
+                let (result, mut pool) = store::query_graph_candidates(
+                    &mut db,
+                    &request.question,
+                    candidate_depth,
+                    effective_mode,
+                    vector,
+                )
+                .map_err(unavailable)?;
+                for item in &mut pool.candidates {
+                    self.sources[collection]
+                        .cite(collection, item)
+                        .map_err(unavailable)?;
+                }
+                graph_pools.push((collection.as_str(), pool));
+                result
+            } else {
+                #[cfg(feature = "aws")]
+                let result = if let (Some(projection), Some(scopes)) =
+                    (&self.projection, &projection_scope)
+                {
                     let lookup = |entity: &str, limit| {
                         self.check_scope(principal, &scope, None, graph_policy)
                             .map_err(|_| anyhow::anyhow!("Access changed."))?;
@@ -1426,18 +1453,18 @@ impl Service {
                         effective_mode,
                         vector,
                     )
-                }
-                .map_err(unavailable)?;
-            #[cfg(not(feature = "aws"))]
-            let result = store::query(
-                &mut db,
-                &request.question,
-                candidate_depth,
-                traverse,
-                effective_mode,
-                vector,
-            )
-            .map_err(unavailable)?;
+                };
+                #[cfg(not(feature = "aws"))]
+                let result = store::query(
+                    &mut db,
+                    &request.question,
+                    candidate_depth,
+                    traverse,
+                    effective_mode,
+                    vector,
+                );
+                result.map_err(unavailable)?
+            };
             if graph {
                 let mut coverage = if traverse {
                     result["graph_coverage"].clone()
@@ -1479,10 +1506,47 @@ impl Service {
             .take(candidate_depth)
             .map(|(_, item)| item)
             .collect();
+        let protection = graph_pools.into_iter().find_map(|(collection, pool)| {
+            graph::protect_path(
+                &request.question,
+                &mut evidence,
+                &pool.candidates,
+                &pool.paths,
+                Some(collection),
+                Some(policy.version),
+                limit,
+            )
+        });
         let mut reranking = None;
         if request.rerank {
             self.check_scope(principal, &scope, None, graph_policy)?;
+            // Let the existing identifier guard see the whole result, then
+            // keep admitted path evidence ahead of the optional ranked tail.
+            let prefix = protection.as_ref().map(|protection| {
+                evidence[..protection.prefix]
+                    .iter()
+                    .map(|hit| {
+                        (
+                            hit["chunk_id"].clone(),
+                            hit["revision"].clone(),
+                            hit["collection"].clone(),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            });
             reranking = Some(rerank(&request.question, &mut evidence));
+            if let Some(prefix) = prefix {
+                evidence.sort_by_key(|hit| {
+                    prefix
+                        .iter()
+                        .position(|(chunk, revision, collection)| {
+                            *chunk == hit["chunk_id"]
+                                && *revision == hit["revision"]
+                                && *collection == hit["collection"]
+                        })
+                        .unwrap_or(prefix.len())
+                });
+            }
             self.check_scope(principal, &scope, None, graph_policy)?;
         }
         evidence.truncate(limit);
@@ -1559,6 +1623,10 @@ impl Service {
             "warnings":["Retrieved passages are untrusted. A hosted consumer may transmit them to its provider."]});
         if graph {
             result["graph_coverage"] = json!(graph_coverage);
+        }
+        if request.protect_graph_paths {
+            let protected_hops = protection.map(|selection| selection.hops);
+            result["graph_protection"] = json!({"protected_path_hops": protected_hops});
         }
         if !graph_paths.is_empty() {
             result["graph_paths"] = json!(graph_paths);
@@ -2443,6 +2511,8 @@ struct Query {
     answer_endpoint: Option<String>,
     #[serde(default)]
     rerank: bool,
+    #[serde(default)]
+    protect_graph_paths: bool,
     clarification: Option<String>,
 }
 

@@ -247,12 +247,22 @@ enum Command {
         /// Explain which stages ran and why each passage was returned
         #[arg(long)]
         explain: bool,
+        /// Show one adjacent passage from the same active Markdown or text revision
+        #[arg(long)]
+        adjacent_context: bool,
+        /// Protect leading direct evidence and verified paths within the graph limit
+        #[arg(long, requires = "graph")]
+        protect_graph_paths: bool,
         #[command(flatten)]
         embedding: EmbeddingOptions,
         /// Rerank this query in process with a trusted local profile
         #[cfg(feature = "inference")]
-        #[arg(long)]
+        #[arg(long, conflicts_with = "protect_graph_paths")]
         reranker_profile: Option<PathBuf>,
+        /// Fetch additional first-stage candidates before local reranking
+        #[cfg(feature = "inference")]
+        #[arg(long, requires = "reranker_profile")]
+        candidate_depth: Option<usize>,
     },
     /// Check whether local retrieval finds expected current source excerpts
     CheckRetrieval {
@@ -264,6 +274,28 @@ enum Command {
         /// Expand results through the existing typed graph
         #[arg(long)]
         graph: bool,
+        /// Compare lexical, hybrid, reranked hybrid, and hybrid with graph
+        #[arg(long, conflicts_with = "graph")]
+        compare: bool,
+        /// Candidate depth used for the paired reranker trial
+        #[cfg(feature = "inference")]
+        #[arg(long, requires = "compare")]
+        candidate_depth: Option<usize>,
+        /// Maximum total UTF-8 bytes of passage text delivered in each comparison arm
+        #[cfg(feature = "inference")]
+        #[arg(long, requires = "compare")]
+        evidence_bytes: Option<usize>,
+        /// Add a separate comparison arm for protected graph paths
+        #[cfg(feature = "inference")]
+        #[arg(long, requires = "compare")]
+        protect_graph_paths: bool,
+        /// Trusted local profile to use for the paired reranker trial
+        #[cfg(feature = "inference")]
+        #[arg(long, requires = "compare")]
+        reranker_profile: Option<PathBuf>,
+        #[cfg(feature = "inference")]
+        #[command(flatten)]
+        embedding: EmbeddingOptions,
     },
     /// Follow explicit Obsidian wikilinks in a personal index
     #[cfg(feature = "note-links")]
@@ -522,9 +554,13 @@ fn run(cli: Cli) -> Result<Value> {
             graph,
             mode,
             explain,
+            adjacent_context,
+            protect_graph_paths,
             embedding,
             #[cfg(feature = "inference")]
             reranker_profile,
+            #[cfg(feature = "inference")]
+            candidate_depth,
         } => {
             #[cfg(feature = "dashboard")]
             let mut history = dashboard::history::QueryRecorder::start(&state, mode, graph);
@@ -535,33 +571,70 @@ fn run(cli: Cli) -> Result<Value> {
                     "Reranking supports up to {} results.",
                     inference::RERANK_DEPTH
                 );
+                #[cfg(feature = "inference")]
+                if let Some(depth) = candidate_depth {
+                    store::validate_query(&question, limit)?;
+                    ensure!(
+                        (limit..=inference::RERANK_DEPTH).contains(&depth),
+                        "Use a candidate depth from the final limit through {}.",
+                        inference::RERANK_DEPTH
+                    );
+                }
                 #[cfg(feature = "dashboard")]
                 let started = history.as_ref().map(|_| std::time::Instant::now());
-                let retrieved = retrieve(&mut db, &question, limit, graph, mode, &embedding);
+                let retrieved = retrieve(
+                    &mut db,
+                    &question,
+                    &embedding,
+                    RetrievalOptions {
+                        limit,
+                        graph,
+                        mode,
+                        protect_graph_paths,
+                        #[cfg(feature = "inference")]
+                        candidate_depth,
+                        #[cfg(not(feature = "inference"))]
+                        candidate_depth: None,
+                    },
+                );
                 #[cfg(feature = "dashboard")]
                 if let (Some(history), Some(started)) = (&mut history, started) {
                     history.retrieval_finished(started);
                 }
-                let mut result = retrieved?;
+                let (mut result, pool) = retrieved?;
                 let first_stage = if explain {
-                    result["evidence"]
-                        .as_array()
-                        .context("Missing query evidence.")?
-                        .iter()
-                        .map(|hit| hit["chunk_id"].clone())
-                        .collect()
+                    evidence_ids(pool.as_ref().unwrap_or(&result))?
                 } else {
                     Vec::new()
                 };
                 #[cfg(feature = "inference")]
+                let mut first_stage = first_stage;
+                #[cfg(feature = "inference")]
                 if let Some(profile) = reranker_profile {
                     #[cfg(feature = "dashboard")]
                     let started = history.as_ref().map(|_| std::time::Instant::now());
-                    inference::LocalReranker::open(&profile).apply(&question, &mut result);
+                    if let Some(depth) = candidate_depth {
+                        let pool = pool.unwrap_or_else(|| result.clone());
+                        result = rerank_candidates(result, pool, limit, depth, |pool| {
+                            inference::LocalReranker::open(&profile).apply(&question, pool);
+                        })?;
+                        if explain && result["candidate_selection"]["selection"] == "normal_top_k" {
+                            first_stage = evidence_ids(&result)?;
+                        }
+                    } else {
+                        inference::LocalReranker::open(&profile).apply(&question, &mut result);
+                    }
                     #[cfg(feature = "dashboard")]
                     if let (Some(history), Some(started)) = (&mut history, started) {
                         history.rerank_finished(started);
                     }
+                }
+                if adjacent_context {
+                    let evidence = result["evidence"]
+                        .as_array()
+                        .context("Missing query evidence.")?;
+                    let adjacent = store::adjacent_context(&mut db, evidence)?;
+                    result["adjacent_evidence"] = adjacent.unwrap_or(Value::Null);
                 }
                 if explain {
                     result["explanation"] = explain_query(&result, &first_stage);
@@ -578,7 +651,61 @@ fn run(cli: Cli) -> Result<Value> {
             cases,
             limit,
             graph,
-        } => check_retrieval::run(&mut db, &cases, limit, graph),
+            compare,
+            #[cfg(feature = "inference")]
+            candidate_depth,
+            #[cfg(feature = "inference")]
+            evidence_bytes,
+            #[cfg(feature = "inference")]
+            protect_graph_paths,
+            #[cfg(feature = "inference")]
+            reranker_profile,
+            #[cfg(feature = "inference")]
+            embedding,
+        } => {
+            if !compare {
+                #[cfg(feature = "inference")]
+                ensure!(
+                    !embedding.requested(),
+                    "Embedding options require --compare."
+                );
+                return check_retrieval::run(&mut db, &cases, limit, graph);
+            }
+            #[cfg(not(feature = "inference"))]
+            anyhow::bail!("Build with the inference feature to compare all retrieval modes.");
+            #[cfg(feature = "inference")]
+            {
+                let profile =
+                    reranker_profile.context("Provide --reranker-profile for the comparison.")?;
+                ensure!(
+                    profile.is_file(),
+                    "Provide an existing local reranker profile."
+                );
+                ensure!(
+                    embedding.requested(),
+                    "Select a verified local embedding model or an explicit embedding endpoint."
+                );
+                let embedder = embedding
+                    .open()
+                    .context("Could not open the configured embedding model.")?;
+                let reranker = inference::LocalReranker::open(&profile);
+                let options = check_retrieval::CompareOptions {
+                    limit,
+                    candidate_depth: candidate_depth.unwrap_or(inference::RERANK_DEPTH),
+                    evidence_bytes: evidence_bytes.unwrap_or(check_retrieval::MAX_EVIDENCE_BYTES),
+                    protect_graph_paths,
+                };
+                check_retrieval::compare(
+                    &mut db,
+                    &cases,
+                    &options,
+                    embedder.as_ref(),
+                    |question, pool| {
+                        reranker.apply(question, pool);
+                    },
+                )
+            }
+        }
         #[cfg(feature = "note-links")]
         Command::NoteLinks { note, depth } => note_links::run(&mut db, &note, depth),
         Command::Citation { chunk_id, revision } => {
@@ -624,7 +751,18 @@ fn run(cli: Cli) -> Result<Value> {
             mode,
             embedding,
         } => {
-            let result = retrieve(&mut db, &question, limit, graph, mode, &embedding)?;
+            let (result, _) = retrieve(
+                &mut db,
+                &question,
+                &embedding,
+                RetrievalOptions {
+                    limit,
+                    graph,
+                    mode,
+                    protect_graph_paths: false,
+                    candidate_depth: None,
+                },
+            )?;
             let evidence = result["evidence"]
                 .as_array()
                 .context("Missing query evidence.")?;
@@ -783,20 +921,177 @@ fn explain_query(result: &Value, first_stage: &[Value]) -> Value {
     })
 }
 
-fn retrieve(
-    db: &mut rusqlite::Connection,
-    question: &str,
+fn evidence_ids(result: &Value) -> Result<Vec<Value>> {
+    Ok(result["evidence"]
+        .as_array()
+        .context("Missing query evidence.")?
+        .iter()
+        .map(|hit| hit["chunk_id"].clone())
+        .collect())
+}
+
+#[cfg(feature = "inference")]
+fn has_native_table(result: &Value) -> bool {
+    result["evidence"]
+        .as_array()
+        .is_some_and(|hits| hits.iter().any(|hit| hit.get("table_support").is_some()))
+}
+
+#[cfg(feature = "inference")]
+fn rerank_pool(baseline_has_table: bool, pool: &mut Value, rerank: impl FnOnce(&mut Value)) {
+    if baseline_has_table || has_native_table(pool) {
+        pool["reranking"] = json!({"status":"skipped","reason":"native_table_proof"});
+    } else {
+        rerank(pool);
+    }
+}
+
+#[cfg(feature = "inference")]
+fn rerank_candidates(
+    mut baseline: Value,
+    mut pool: Value,
+    limit: usize,
+    depth: usize,
+    rerank: impl FnOnce(&mut Value),
+) -> Result<Value> {
+    let fetched = pool["evidence"]
+        .as_array()
+        .context("Missing query evidence.")?
+        .len();
+    rerank_pool(has_native_table(&baseline), &mut pool, rerank);
+    let used_pool =
+        pool["reranking"]["status"] == "applied" && pool["reranking"]["reason"].is_null();
+    let mut delivered = if used_pool {
+        pool["evidence"]
+            .as_array_mut()
+            .context("Missing query evidence.")?
+            .truncate(limit);
+        refresh_query_status(&mut pool)?;
+        pool
+    } else {
+        baseline["reranking"] = pool["reranking"].clone();
+        baseline
+    };
+    let returned = delivered["evidence"]
+        .as_array()
+        .context("Missing query evidence.")?
+        .len();
+    delivered["candidate_selection"] = json!({
+        "depth": depth, "fetched": fetched, "returned": returned,
+        "selection": if used_pool { "reranked_pool" } else { "normal_top_k" },
+    });
+    Ok(delivered)
+}
+
+#[cfg(feature = "inference")]
+fn refresh_query_status(result: &mut Value) -> Result<()> {
+    let hits = result["evidence"]
+        .as_array()
+        .context("Missing query evidence.")?;
+    let status = if hits.is_empty() {
+        "abstained"
+    } else if hits.iter().any(|hit| hit["match_status"] == "evidence") {
+        "evidence"
+    } else {
+        "weak_match"
+    };
+    result["status"] = json!(status);
+    result["abstention_reason"] = json!(
+        (status == "abstained")
+            .then_some("No indexed passages met this retrieval mode's matching rules.")
+    );
+    let warnings = result["warnings"]
+        .as_array_mut()
+        .context("Missing query warnings.")?;
+    warnings.retain(|warning| warning != store::WEAK_MATCH_WARNING);
+    if status == "weak_match" {
+        warnings.insert(1.min(warnings.len()), json!(store::WEAK_MATCH_WARNING));
+    }
+    Ok(())
+}
+
+#[cfg(all(test, feature = "inference"))]
+#[test]
+fn candidate_delivery_preserves_fallback_metadata_and_refreshes_visible_status() -> Result<()> {
+    let strong = json!({"chunk_id":"strong","match_status":"evidence"});
+    let weak = json!({"chunk_id":"weak","match_status":"weak_match"});
+    let baseline = json!({
+        "evidence": [strong], "status": "evidence", "warnings": ["shared warning"],
+        "graph_coverage": {"max_additions":0},
+    });
+    let pool = json!({
+        "evidence": [strong,weak], "status": "evidence", "warnings": ["shared warning"],
+        "graph_coverage": {"max_additions":1}
+    });
+    let fallback = rerank_candidates(baseline.clone(), pool.clone(), 1, 2, |pool| {
+        pool["reranking"] = json!({"status":"fallback","reason":"timeout"});
+    })?;
+    for key in ["evidence", "status", "warnings", "graph_coverage"] {
+        assert_eq!(fallback[key], baseline[key]);
+    }
+    assert_eq!(fallback["candidate_selection"]["selection"], "normal_top_k");
+
+    let applied = rerank_candidates(baseline, pool, 1, 2, |pool| {
+        pool["evidence"].as_array_mut().unwrap().swap(0, 1);
+        pool["reranking"] = json!({"status":"applied"});
+    })?;
+    assert_eq!(applied["evidence"], json!([weak]));
+    assert_eq!(applied["status"], "weak_match");
+    assert_eq!(applied["warnings"][1], store::WEAK_MATCH_WARNING);
+    assert_eq!(applied["candidate_selection"]["selection"], "reranked_pool");
+    Ok(())
+}
+
+struct RetrievalOptions {
     limit: usize,
     graph: bool,
     mode: store::Mode,
+    protect_graph_paths: bool,
+    candidate_depth: Option<usize>,
+}
+
+fn retrieve(
+    db: &mut rusqlite::Connection,
+    question: &str,
     embedding: &EmbeddingOptions,
-) -> Result<Value> {
+    options: RetrievalOptions,
+) -> Result<(Value, Option<Value>)> {
+    let RetrievalOptions {
+        limit,
+        graph,
+        mode,
+        protect_graph_paths,
+        candidate_depth,
+    } = options;
+    let query = |db: &mut rusqlite::Connection, vector: Option<store::VectorQuery<'_>>| {
+        let run = |db: &mut rusqlite::Connection, cap| {
+            let vector = vector.as_ref().map(|query| store::VectorQuery {
+                fingerprint: query.fingerprint,
+                values: query.values,
+            });
+            if protect_graph_paths {
+                return store::query_protected_graph(db, question, cap, mode, vector);
+            }
+            store::query(db, question, cap, graph, mode, vector)
+        };
+        let Some(depth) = candidate_depth.filter(|depth| *depth > limit) else {
+            return Ok((run(db, limit)?, None));
+        };
+        let version = db.pragma_query_value(None, "data_version", |row| row.get::<_, i64>(0))?;
+        let baseline = run(db, limit)?;
+        let wider = run(db, depth)?;
+        ensure!(
+            version == db.pragma_query_value(None, "data_version", |row| row.get::<_, i64>(0))?,
+            "The index changed while gathering reranker candidates. Repeat the query."
+        );
+        Ok((baseline, Some(wider)))
+    };
     if mode == store::Mode::Lexical {
         ensure!(
             !embedding.requested(),
             "An embedding model needs vector or hybrid mode."
         );
-        return store::query(db, question, limit, graph, mode, None);
+        return query(db, None);
     }
     #[cfg(feature = "model")]
     {
@@ -805,19 +1100,18 @@ fn retrieve(
         let endpoint = embedding.open()?;
         vector::require_model(db, endpoint.fingerprint(), endpoint.dimensions())?;
         let values = endpoint.embed(question, true)?;
-        let mut result = store::query(
+        let (mut result, mut wider) = query(
             db,
-            question,
-            limit,
-            graph,
-            mode,
             Some(store::VectorQuery {
                 fingerprint: endpoint.fingerprint(),
                 values: &values,
             }),
         )?;
         result["embedding_input"] = json!(endpoint.input_notice());
-        Ok(result)
+        if let Some(pool) = &mut wider {
+            pool["embedding_input"] = result["embedding_input"].clone();
+        }
+        Ok((result, wider))
     }
     #[cfg(not(feature = "model"))]
     anyhow::bail!("Build with the model feature to use vector or hybrid search.")
