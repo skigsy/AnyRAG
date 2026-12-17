@@ -1,13 +1,14 @@
 # AnyRAG status
 
-## On main · December 17, 2026
+## Windows first search · December 17, 2026
 
-The personal dashboard and shared console now use the same navigation, colors, and source icons. The [walkthrough](README.md#see-what-comes-back) starts with a folder of sample notes. The source build uses Calamine 0.39.0 and serde_json 1.0.157. Existing downloads still contain their original dependencies and interfaces.
+The personal dashboard and shared console now use the same navigation, colors, and source icons. The [walkthrough](README.md#see-what-comes-back) starts with a folder of sample notes. The source build uses Calamine 0.39.0 and serde_json 1.0.157. The Windows ZIP adds a graphical first search for sample notes and local text and Markdown folders. It uses a temporary index. The command line remains available for persistent libraries.
 
 ## Published packages
 
 | Release | What it provides |
 | --- | --- |
+| [v1.3.2](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.2) | Windows first search, refreshed dashboards, and updated spreadsheet and JSON dependencies. |
 | [v1.3.1](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.1) | Corrected packaged setup, browser graph decisions and exact citation reopening, and shared MCP collection discovery. |
 | [v1.3.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.0) | Signed source inventory, Obsidian links, native Word and Excel table citations, and a Git mirror source recipe. |
 | [v1.2.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.2.0) | Guided confirmation, cited name bindings, and read-only shared MCP in the Linux image. Three setup walkthroughs lead to a first openable citation. |

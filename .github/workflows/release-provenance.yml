@@ -72,6 +72,11 @@ jobs:
           if ((Get-FileHash -LiteralPath $binary).Hash -ne $build.executable_sha256) {
             throw 'Extracted Windows executable differs from its build receipt.'
           }
+          if ((Get-FileHash -LiteralPath (Join-Path $extracted 'AnyRAG.exe')).Hash -ne $build.window_sha256) {
+            throw 'Extracted Windows app differs from its build receipt.'
+          }
+          pwsh -NoProfile -STA -File scripts/test_first_search.ps1 -Directory $extracted
+          if ($LASTEXITCODE) { throw 'Windows first search failed.' }
           $sbom = Join-Path $extracted 'sbom.cdx.json'
           $inventory = Get-Content -LiteralPath $sbom -Raw | ConvertFrom-Json
           if ($inventory.bomFormat -cne 'CycloneDX' -or !$inventory.components.Count) {

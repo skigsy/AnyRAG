@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 import platform
 import re
 import stat
+import sys
 import subprocess
 from tempfile import TemporaryDirectory
 import tomllib
@@ -27,7 +28,7 @@ CRATE_SOURCE = f"crates/{PACKAGE}"
 BUILDER = "scripts/build_native_release.py"
 SOURCES = (
     ".cargo/config.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "LICENSE",
-    f"{CRATE_SOURCE}/Cargo.toml", f"{CRATE_SOURCE}/src",
+    f"{CRATE_SOURCE}/Cargo.toml", f"{CRATE_SOURCE}/src", "windows/FirstSearch.cs", "windows/FirstSearch.xaml",
 )
 RUST_FLAGS = ("-C", "target-feature=+crt-static", "-C", "link-arg=/Brepro")
 PERMISSIVE = {
@@ -234,6 +235,16 @@ def notices_and_sbom(
             links.add(sqlite_ref)
         dependency_graph.append({"ref": refs[key], "dependsOn": sorted(links)})
     dependency_graph += [{"ref": ref, "dependsOn": []} for ref in (std_ref, sqlite_ref)]
+    components += [
+        {"bom-ref": "anyrag-window", "type": "application", "name": "AnyRAG.exe",
+         "version": root["version"], "licenses": [{"expression": "MIT"}]},
+        {"bom-ref": "windows-desktop", "type": "framework", "name": ".NET Framework (OS prerequisite)",
+         "version": "4.8"},
+    ]
+    dependency_graph += [
+        {"ref": "anyrag-window", "dependsOn": [refs[root["id"]], "windows-desktop"]},
+        {"ref": "windows-desktop", "dependsOn": []},
+    ]
     sbom = {
         "bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
         "metadata": {"component": {
@@ -244,6 +255,24 @@ def notices_and_sbom(
         "dependencies": sorted(dependency_graph, key=lambda item: item["ref"]),
     }
     return root, notices, sbom
+
+
+def build_window(source: Path, output: Path) -> bytes:
+    # Use the VS compiler and the inbox .NET Framework desktop libraries.
+    installer = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
+    vs = capture([str(installer), "-latest", "-products", "*", "-requires", "Microsoft.Component.MSBuild",
+                  "-property", "installationPath"], source).decode().strip()
+    csc = Path(vs) / "MSBuild/Current/Bin/Roslyn/csc.exe"
+    framework = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319"
+    refs = ["mscorlib", "System", "System.Core", "System.Xml", "System.Runtime.Serialization",
+            "System.Windows.Forms", "System.Xaml", "WPF/PresentationCore", "WPF/PresentationFramework",
+            "WPF/WindowsBase"]
+    subprocess.run([str(csc), "/noconfig", "/nostdlib+", "/nologo", "/target:winexe", "/platform:x64",
+                    "/deterministic+", "/optimize+", "/debug-", "/codepage:65001", f"/out:{output}",
+                    *[f"/reference:{framework / ref}.dll" for ref in refs],
+                    "/resource:windows/FirstSearch.xaml,FirstSearch.xaml", "windows/FirstSearch.cs"],
+                   check=True, cwd=source, stdout=sys.stderr)
+    return output.read_bytes()
 
 
 def package(output: Path) -> dict:
@@ -275,12 +304,18 @@ def package(output: Path) -> dict:
         second = build_binary(source_b, work / "target-b", cargo_home)
         if first != second:
             raise ValueError("Native binaries differ across the two fresh build trees.")
+        window = build_window(source_a, source_a / "AnyRAG.exe")
+        if window != build_window(source_b, source_b / "AnyRAG.exe"):
+            raise ValueError("First search binaries differ across the two fresh build trees.")
+        check_private_paths(window, (ROOT, Path.home(), work))
+        members["AnyRAG.exe"] = window
         check_private_paths(first, (ROOT, Path.home(), cargo_home, work, sysroot))
         provenance = {
             "schema_version": 1, "source_repository": REPO, "source_commit": sha,
             "package": PACKAGE, "product": PACKAGE, "features": DISTRIBUTION_FEATURES,
             "version": root["version"], "target": TARGET,
             "rustc": compiler, "cargo": cargo, "cargo_lock_sha256": sha256(sources["Cargo.lock"]),
+            "window": "AnyRAG.exe", "window_sha256": sha256(window),
             "executable": EXE, "executable_sha256": sha256(first), "executable_bytes": len(first),
             "independent_build_trees": 2, "byte_identical": True,
             "provenance_type": "unsigned build receipt", "runtime_qualification": "separate check required",

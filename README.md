@@ -33,7 +33,17 @@ If somebody changes the agreement and you sync the folder, AnyRAG retires the ol
 
 ## Try it with your files
 
-Pick a small folder and a question you already know the answer to. Text files and Markdown notes, including Obsidian vaults, work out of the box. You can do the first search offline without an AI subscription.
+### On Windows
+
+1. [Download AnyRAG for Windows x64](https://github.com/skigsy/AnyRAG/releases/download/v1.3.2/rust-rag-1.3.2-windows-x64.zip). Right-click the ZIP, choose **Extract All**, then double-click **AnyRAG.exe** inside the extracted folder.
+2. Choose **Try sample notes** and click **Search**. Open **venue.md** to see which deadline applies.
+3. Select **Choose another folder** → **Browse**, pick a folder of text or Markdown notes, then click **Read this folder**. Search for a few words you remember.
+
+<img src="./docs/assets/first-search-windows.png" width="720" alt="AnyRAG first search window with sample notes and a folder picker" />
+
+The app works offline. It leaves your files in place and clears its temporary search copy on normal exit. [Check the download and see what stays on your computer](docs/setup.md#install-the-windows-zip).
+
+[**Linux walkthrough**](docs/setup.md#try-personal-search-in-the-linux-image) · [**Keep a search index**](docs/setup.md#search-your-own-files) · [**Build from source**](docs/setup.md#install-from-this-repository) · [**All v1.3.2 downloads**](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.2)
 
 ### Set it up with an agent
 
@@ -42,12 +52,6 @@ Give a coding assistant that can install software on your computer this prompt.
 > Help me set up https://github.com/skigsy/AnyRAG for one folder. Ask me which folder to use and what I want to find. Start with local search. Show me which files were skipped, find a matching passage, and reopen the source so I can check it. Ask before sending any of my files or search results to an outside service.
 
 If the files need to stay on your machine, use a local assistant or follow the manual steps. A hosted assistant can receive anything you ask it to read, including terminal output.
-
-### Choose a setup
-
-[**Windows download**](docs/setup.md#install-the-windows-zip) · [**Linux walkthrough**](docs/setup.md#try-personal-search-in-the-linux-image) · [**Build from source**](docs/setup.md#install-from-this-repository)
-
-The [v1.3.1 packages](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.1) predate the dashboard and dependency updates shown here. Build from source for those changes.
 
 <details>
 <summary><strong>Which files can I search?</strong></summary>

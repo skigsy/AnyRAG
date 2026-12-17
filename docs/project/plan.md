@@ -21,3 +21,7 @@ Keep the README example reproducible with the packaged Linux image. A reader sho
 ## December 17, 2026
 
 Update the affected dependencies and verify the locked versions against OSV. Check personal and shared workflows with synthetic inputs, including narrow screens and keyboard operation. Keep the first search approachable without hiding the commands, access rules, or limits. Verify that the illustrations and links work with motion disabled.
+
+## First search acceptance
+
+Before packaging, verify a double-click Windows start, a self-contained example, folder selection and a clear review of what was skipped. Check a real search, no matches, a reopened citation, cleanup and keyboard navigation. Use the same Rust commands as the manual route. Keep paths and passages local. Compile the Windows interface twice and verify the exact release ZIP again. Retain manual setup and Linux instructions.

@@ -21,3 +21,7 @@ The [workshop example](../setup.md#try-personal-search-in-the-linux-image) uses 
 ## December 17, 2026
 
 The locked dependency check flagged Calamine 0.38.0 and serde_json 1.0.154. The local dashboard and shared console use separate templates and styles. The public walkthrough needs to show the reader how to find and check a passage before introducing the deployment choices.
+
+## Windows first search
+
+The Windows archive required PowerShell, a state path, and manual copying of two identifiers to reopen a passage. The bundled engine already returns source review, evidence and revision data. Its Windows feature set reads text and Markdown. Test with synthetic folders and keep the graphical session separate from existing indexes.

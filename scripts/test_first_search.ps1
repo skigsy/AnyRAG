@@ -1,0 +1,86 @@
+# Run in PowerShell 7 (STA) against an extracted Windows ZIP.
+param([Parameter(Mandatory)][string]$Directory, [string]$Screenshots)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+$root = (Resolve-Path -LiteralPath $Directory).Path
+$assembly = [Reflection.Assembly]::LoadFile((Join-Path $root 'AnyRAG.exe'))
+$work = Join-Path ([IO.Path]::GetTempPath()) ('anyrag-test-' + [guid]::NewGuid())
+$notes = Join-Path $work 'My notes & drafts'
+[IO.Directory]::CreateDirectory($notes) | Out-Null
+$window = [FirstSearch]::Create($work)
+[Threading.SynchronizationContext]::SetSynchronizationContext(
+    [Windows.Threading.DispatcherSynchronizationContext]::new($window.Dispatcher))
+function Control($name) { $window.FindName($name) }
+function Assert-True($condition, $name) { if (!$condition) { throw "Failed $name" } }
+function Press-Button($button) {
+    Assert-True $button.IsEnabled $button.Content
+    $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    $timeout = [DateTime]::UtcNow.AddSeconds(40)
+    while (!(Control Panel).IsEnabled) {
+        if ([DateTime]::UtcNow -gt $timeout) { throw 'Search timed out' }
+        $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Background)
+        Start-Sleep -Milliseconds 12
+    }
+    Assert-True (!(Control ErrorText).Text) (Control ErrorText).Text
+}
+function Capture-View($name, $width=880, $height=670) {
+    $frame = $window.Content
+    $frame.Measure([Windows.Size]::new($width,$height))
+    $frame.Arrange([Windows.Rect]::new(0,0,$width,$height))
+    $frame.UpdateLayout()
+    Assert-True ((Control Scroll).ScrollableWidth -eq 0) "horizontal clipping in $name"
+    if (!$Screenshots) { return }
+    $bmp = [Windows.Media.Imaging.RenderTargetBitmap]::new($width,$height,96,96,[Windows.Media.PixelFormats]::Pbgra32)
+    $bmp.Render($frame)
+    $png = [Windows.Media.Imaging.PngBitmapEncoder]::new()
+    $png.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+    $file = [IO.File]::Create((Join-Path $Screenshots "$name.png"))
+    try { $png.Save($file) } finally { $file.Dispose() }
+}
+try {
+    Assert-True ((Control Sample).IsTabStop -and (Control Search).IsTabStop) 'keyboard access'
+    Capture-View welcome
+    Capture-View small 536 540
+    Press-Button (Control Sample)
+    Assert-True ((Control Question).Text -eq 'refund deposit') 'guided search'
+    Press-Button (Control Search)
+    Capture-View matches
+    $result = (Control Hits).Children[0]
+    Assert-True ($result.Content.Children[1].Text -match 'May 12') 'sample result'
+    Press-Button $result
+    Assert-True ((Control Passage).Text -match 'May 12') 'sample citation'
+    Capture-View citation
+    Press-Button (Control Back)
+    Assert-True ((Control Hits).Visibility -eq 'Visible') 'return to matches'
+    Press-Button (Control Change)
+    (Control Folder).Text = 'missing'
+    Press-Button (Control Start)
+    Assert-True ((Control Message).Text -match 'local folder') 'invalid path'
+    (Control Folder).Text = $notes
+    Press-Button (Control Start)
+    Assert-True ((Control Message).Text -match 'No readable') 'empty folder'
+    [IO.File]::WriteAllText((Join-Path $notes 'locker.txt'), 'Your spare key is in locker 14.')
+    [IO.File]::WriteAllText((Join-Path $notes 'skip.pdf'), 'ignored')
+    Press-Button (Control Start)
+    Assert-True ((Control Summary).Text -match '1 file.*1 skipped') 'source counts'
+    Assert-True ((Control Skipped).Text -match 'skip.pdf') 'skipped file'
+    (Control Question).Text = 'absentword'
+    Press-Button (Control Search)
+    Assert-True ((Control Message).Text -match 'No matches') 'no matches'
+    (Control Question).Text = '"spare key"'
+    Press-Button (Control Search)
+    Press-Button (Control Hits).Children[0]
+    Assert-True ((Control Passage).Text -match 'locker 14') 'folder citation'
+    Assert-True ((Control Origin).Text -like '*locker.txt*') 'citation origin'
+    Capture-View small-result 536 540
+    $window.DataContext.Dispose()
+    Assert-True ((Get-ChildItem -LiteralPath $work -Force | Measure-Object).Count -eq 1) 'session cleanup'
+    Assert-True ((Get-Content -LiteralPath (Join-Path $notes 'locker.txt')) -eq 'Your spare key is in locker 14.') 'source preserved'
+    'PASS first search, review, recovery, citations, layout and cleanup'
+} finally {
+    $window.Close()
+    if ((Split-Path $work -Leaf) -match '^anyrag-test-[0-9a-f-]{36}$' -and
+        (Split-Path $work -Parent) -eq [IO.Path]::GetTempPath().TrimEnd('\')) {
+        Remove-Item -LiteralPath $work -Force -Recurse
+    }
+}

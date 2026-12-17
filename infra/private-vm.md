@@ -14,7 +14,7 @@ The image context allowlists Rust source and packaging files. For a release, rec
 
 ### Load a reviewed release archive
 
-Download `rust-rag-linux-amd64.tar`, `linux-image.json`, and `SHA256SUMS.txt` from the [v1.3.1 release](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.1). Follow the [package provenance check](../docs/evidence.md#verify-package-provenance) for that tag. In the same shell, keep the verified `release_tag` and `source_commit` from those commands. For an offline install, obtain both values from your trusted release record before transferring the files.
+Download `rust-rag-linux-amd64.tar`, `linux-image.json`, and `SHA256SUMS.txt` from the [v1.3.2 release](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.2). Follow the [package provenance check](../docs/evidence.md#verify-package-provenance) for that tag. In the same shell, keep the verified `release_tag` and `source_commit` from those commands. For an offline install, obtain both values from your trusted release record before transferring the files.
 
 Run the following from the download folder on Linux with Docker and `jq`. It checks both transferred files and compares their metadata to the selected tag and commit before loading. Different Docker image stores may report the reviewed image ID or its Linux amd64 config digest.
 
@@ -205,7 +205,7 @@ Sync admission returns HTTP 202. Poll the status endpoint until `sync.status` is
 
 ### Try Graph RAG with declared links
 
-On a disposable Linux host, [load the v1.3.1 image](#load-a-reviewed-release-archive) and [set up synthetic identity and local HTTPS](#synthetic-identity-and-tls-on-a-disposable-vm). Start from the [shared profile](shared.profile.example.json), use the `reference` folder source, and put the index, policy, backup and source directories on separate paths as in [Prepare trusted inputs](#prepare-trusted-inputs). For the fixture issuer, set `identity.jwks_file` and add the public-key directory mount below to the server and doctor commands. The private signing key and token files stay on the host.
+On a disposable Linux host, [load the v1.3.2 image](#load-a-reviewed-release-archive) and [set up synthetic identity and local HTTPS](#synthetic-identity-and-tls-on-a-disposable-vm). Start from the [shared profile](shared.profile.example.json), use the `reference` folder source, and put the index, policy, backup and source directories on separate paths as in [Prepare trusted inputs](#prepare-trusted-inputs). For the fixture issuer, set `identity.jwks_file` and add the public-key directory mount below to the server and doctor commands. The private signing key and token files stay on the host.
 
 ~~~sh
 --mount type=bind,src=/etc/rust-rag/public-keys,dst=/run/rust-rag/identity,readonly
@@ -339,7 +339,7 @@ Admin sync status includes per-collection graph and vector progress, plus any pr
 
 For a browser workflow, use the [shared Graph review dashboard](review/README.md) through a private gateway with per-user sign-in. You can also use the signed API from a terminal.
 
-Use the [v1.3.1 Linux image](#load-a-reviewed-release-archive) or a current source build with shared service support. Use a folder-backed collection with typed Graph RAG enabled. Merge the following keys into the collection grant in a new access policy version, preserving any other required read roles and endpoint grants. Give catalog write access only to people or systems authorized to declare current relationships. Each trusted path is an exact collection-relative filename. The issuer's reviewer subject maps to `maintenance-reviewer` in the top-level `subjects` policy map. The collection grants that role both read and review permissions. The `relations` endpoint grant enables prose extraction. Use an empty grant for [the declared-link walkthrough](#try-graph-rag-with-declared-links). [Rehearse signed review and recovery on synthetic data](../docs/rehearsal.md)
+Use the [v1.3.2 Linux image](#load-a-reviewed-release-archive) or a current source build with shared service support. Use a folder-backed collection with typed Graph RAG enabled. Merge the following keys into the collection grant in a new access policy version, preserving any other required read roles and endpoint grants. Give catalog write access only to people or systems authorized to declare current relationships. Each trusted path is an exact collection-relative filename. The issuer's reviewer subject maps to `maintenance-reviewer` in the top-level `subjects` policy map. The collection grants that role both read and review permissions. The `relations` endpoint grant enables prose extraction. Use an empty grant for [the declared-link walkthrough](#try-graph-rag-with-declared-links). [Rehearse signed review and recovery on synthetic data](../docs/rehearsal.md)
 
 ```json
 {
@@ -438,7 +438,7 @@ In `POST /v1/relationship`, an entity alias can appear in `root` or `target`, an
 
 ### Confirm a relationship interpretation
 
-On the v1.3.1 Linux image or a source build with `shared`, an application or coding agent can propose an explicit interpretation at `POST /v1/relationship/guided`. Send a `request` object using the typed contract, with one terminal predicate and exact ordered `path_predicates`. The optional `via` array contains one entry per intermediate position, in order. Use an exact entity name for a named intermediate and `null` for a position the request leaves open.
+On the v1.3.2 Linux image or a source build with `shared`, an application or coding agent can propose an explicit interpretation at `POST /v1/relationship/guided`. Send a `request` object using the typed contract, with one terminal predicate and exact ordered `path_predicates`. The optional `via` array contains one entry per intermediate position, in order. Use an exact entity name for a named intermediate and `null` for a position the request leaves open.
 
 ```json
 {

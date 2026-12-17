@@ -16,6 +16,8 @@ on:
       - 'scripts/rehearse_operator.py'
       - 'scripts/rehearse_shared.py'
       - 'scripts/test_native_windows.ps1'
+      - 'scripts/test_first_search.ps1'
+      - 'windows/**'
 
 permissions:
   contents: read
@@ -62,6 +64,8 @@ jobs:
           if ((Get-FileHash -LiteralPath $binary).Hash -ne (Get-FileHash -LiteralPath (Join-Path $candidate 'rust-rag.exe')).Hash) {
             throw 'Extracted executable differs from the reproducible build.'
           }
+          pwsh -NoProfile -STA -File scripts/test_first_search.ps1 -Directory $extracted
+          if ($LASTEXITCODE) { throw 'Windows first search failed.' }
           "RUST_RAG_CANDIDATE=$binary" >> $env:GITHUB_ENV
       - name: Check the extracted executable against synthetic fixtures and Cloud Files
         run: python crates/rust-rag/check.py "$env:RUST_RAG_CANDIDATE" --check-cloud-placeholder
