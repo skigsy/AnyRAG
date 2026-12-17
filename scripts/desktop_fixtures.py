@@ -24,7 +24,9 @@ def create(source: Path) -> None:
         archive.writestr("_rels/.rels", relationships)
         archive.writestr("word/document.xml",
                          '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-                         '<w:body><w:p><w:r><w:t>Our meeting moved to the conservatory.</w:t></w:r></w:p></w:body></w:document>')
+                         '<w:body><w:p><w:r><w:t>Our meeting moved to the conservatory.</w:t></w:r></w:p>'
+                         + ''.join(f'<w:p><w:r><w:t>Section {i} of the agenda.</w:t></w:r></w:p>' for i in range(2, 10))
+                         + '</w:body></w:document>')
     workbook = source / "parts.xlsx"
     main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     rels = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"

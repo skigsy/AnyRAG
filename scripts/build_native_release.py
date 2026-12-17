@@ -30,6 +30,7 @@ SOURCES = (
     ".cargo/config.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "LICENSE",
     f"{CRATE_SOURCE}/Cargo.toml", f"{CRATE_SOURCE}/src", "windows/FirstSearch.cs", "windows/FirstSearch.xaml",
     "windows/LibraryStore.cs", "windows/LibrarySearch.cs", "windows/LocalChat.cs",
+    "windows/ModelSetup.cs", "windows/DocumentReader.cs", "windows/PdfPageView.cs",
 )
 RUST_FLAGS = ("-C", "target-feature=+crt-static", "-C", "link-arg=/Brepro")
 PERMISSIVE = {
@@ -276,15 +277,20 @@ def build_window(source: Path, output: Path) -> bytes:
                   "-property", "installationPath"], source).decode().strip()
     csc = Path(vs) / "MSBuild/Current/Bin/Roslyn/csc.exe"
     framework = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319"
-    refs = ["mscorlib", "System", "System.Core", "System.Net.Http", "System.Xml", "System.Runtime.Serialization",
+    metadata = Path(os.environ["ProgramFiles(x86)"]) / "Windows Kits/10/UnionMetadata"
+    winmd = max(metadata.glob("10.*/Windows.winmd"), key=lambda p: tuple(map(int, p.parent.name.split("."))))
+    refs = ["System.Runtime", "System.Runtime.WindowsRuntime", "System.Threading.Tasks",
+            "System.Runtime.InteropServices.WindowsRuntime", "System.IO.Compression", "System.Management",
+            "mscorlib", "System", "System.Core", "System.Net.Http", "System.Xml", "System.Runtime.Serialization",
             "System.Windows.Forms", "System.Xaml", "WPF/PresentationCore", "WPF/PresentationFramework",
             "WPF/WindowsBase"]
     subprocess.run([str(csc), "/noconfig", "/nostdlib+", "/nologo", "/target:winexe", "/platform:x64",
                     "/deterministic+", "/optimize+", "/debug-", "/codepage:65001", f"/out:{output}",
                     *[f"/reference:{framework / ref}.dll" for ref in refs],
-                    "/resource:windows/FirstSearch.xaml,FirstSearch.xaml",
+                    f"/reference:{winmd}", "/resource:windows/FirstSearch.xaml,FirstSearch.xaml",
                     "windows/FirstSearch.cs", "windows/LibraryStore.cs",
-                    "windows/LibrarySearch.cs", "windows/LocalChat.cs"],
+                    "windows/LibrarySearch.cs", "windows/LocalChat.cs",
+                    "windows/ModelSetup.cs", "windows/DocumentReader.cs", "windows/PdfPageView.cs"],
                    check=True, cwd=source, stdout=sys.stderr)
     return output.read_bytes()
 

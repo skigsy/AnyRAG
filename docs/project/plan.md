@@ -33,3 +33,9 @@ Test a PDF page, a Word paragraph and an Excel cell through the packaged app. Ch
 ## Library search and local chat acceptance
 
 Check two independent folders, filters before result limits, visible highlights, an unavailable folder and a retired citation. Verify optional local model discovery, a cited answer, a follow-up and failure without invented sources. Do not send paths, persist conversations or require a model for ordinary search. Recheck the published archives and exact release provenance.
+
+## Desktop setup and reader acceptance
+
+1. Detect memory, available disk and CPU capacity. Start a verified local chat runtime on demand, explain the download, allow cancellation and reuse the verified cache offline. Stop the owned process without touching external servers. Keep manual setup available.
+2. Display the selected passage beside the conversation, retain highlights and revision identity while navigating pages or nearby text, and stack panels at narrow widths. Check real PDF output, shifted revisions, document locators and cross-folder answers.
+3. Rehearse model startup, offline reuse, failure and cleanup with synthetic files. Test both hosted archives, then publish the two desktop features together.

@@ -1,13 +1,14 @@
 # AnyRAG status
 
-## Library search and local chat · December 17, 2026
+## Local model setup and source previews · December 17, 2026
 
-The [Windows app](docs/setup.md#install-the-windows-zip) reads searchable PDFs, DOCX and XLSX alongside text and Markdown. Searches are temporary by default. Saved folders keep their own index and five recent searches locally. Open a saved folder to check for edits and monitor changes. [Search all saved folders](docs/setup.md#search-across-folders) combines matches with file type filters and highlights. [Local chat](docs/setup.md#local-chat-on-windows) adds follow-ups and clickable sources when you connect a model. The command line and shared service keep their own indexes.
+The [Windows app](docs/setup.md#install-the-windows-zip) reads searchable PDFs, DOCX and XLSX alongside text and Markdown. Searches are temporary by default. Saved folders keep their own index and five recent searches locally. Open a saved folder to check for edits and monitor changes. [Search all saved folders](docs/setup.md#search-across-folders) combines matches with file type filters and highlights. [Local chat](docs/setup.md#local-chat-on-windows) offers a verified model download or a connection to an existing server. [Source previews](docs/setup.md#read-the-source) show the selected passage beside search results and chat. The command line and shared service keep their own indexes.
 
 ## Published packages
 
 | Release | What it provides |
 | --- | --- |
+| [v1.7.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.7.0) | Windows hardware detection, optional model download, local startup and a side-by-side reader with PDF page navigation. |
 | [v1.6.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.6.0) | Combined library search, highlighted matches, file type filters and optional local chat with citations on Windows. |
 | [v1.5.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.5.0) | Windows document readers, optional saved folders, automatic updates and recent searches. |
 | [v1.3.2](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.2) | Windows first search, refreshed dashboards, and updated spreadsheet and JSON dependencies. |

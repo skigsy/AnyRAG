@@ -51,6 +51,8 @@ try {
         Press-Button (Control Sample)
         Assert-True ((Control Ask).Visibility -eq 'Collapsed') 'chat off by default'
         Press-Button (Control ChatToggle)
+        Assert-True ((Control Machine).Text -match 'cores' -and (Control Install).Content -match 'Download') 'setup choice'
+        (Control Manual).IsExpanded = $true
         if ($LiveChat) { (Control Provider).SelectedIndex = 1 }
         Capture-View setup-small 536 540
         Press-Button (Control Connect)
@@ -64,12 +66,17 @@ try {
         Capture-View chat-small 536 540
         Press-Button $card.Children[2]
         Assert-True ((Control Passage).Text -match 'May 12') 'reopen chat source'
-        Press-Button (Control Back)
+        Capture-View beside-chat 1100 800
+        Assert-True ((Control Chat).Visibility -eq 'Visible' -and [Windows.Controls.Grid]::GetColumn((Control Detail)) -eq 1) 'side by side'
+        Capture-View stacked-chat 536 640
+        Assert-True ([Windows.Controls.Grid]::GetRow((Control Detail)) -eq 1) 'stacked preview'
         Assert-True ((Control Chat).Visibility -eq 'Visible') 'return to conversation'
         (Control Question).Text = 'What exactly will they refund?'
         Press-Button (Control Ask)
         Assert-True ((Control Turns).Children.Count -eq 2 -and (Control Turns).Children[0].Child.Children[1].Text -match 'deposit') "follow-up $((Control Message).Text)"
         (Control Turns).Children[0].Child.Children[1].Text
+        Assert-True ((Control Detail).Visibility -eq 'Visible') 'preview retained during chat'
+        Press-Button (Control Back)
         if ($MockChat) {
             (Control Question).Text = 'refund with invalid reference'
             Press-Button (Control Ask)
@@ -99,6 +106,18 @@ try {
     Capture-View small 536 540
     Press-Button (Control Sample)
     Assert-True ((Control Question).Text -eq 'refund deposit') 'guided search'
+    # Invalid cached content must never run or trigger an implicit repair download.
+    $cache = Join-Path $work 'app/Models'
+    [IO.Directory]::CreateDirectory($cache) | Out-Null
+    foreach ($name in 'Qwen3-4B-Q4_K_M.gguf','llama-b13075-bin-win-vulkan-x64.zip','llama-b13075-bin-win-cpu-x64.zip') {
+        [IO.File]::WriteAllText((Join-Path $cache $name), 'invalid')
+    }
+    Press-Button (Control ChatToggle)
+    Assert-True ((Control Install).Content -eq 'Start local model') 'cached setup'
+    Press-Button (Control Install)
+    Assert-True ((Control Install).Content -eq 'Repair and start' -and (Control Message).Text -match 'failed verification') 'fail closed on invalid cache'
+    Assert-True ((Get-ChildItem $cache).Count -eq 3 -and (Control Ask).Visibility -eq 'Collapsed') 'no runtime or download'
+    Press-Button (Control ChatToggle)
     Press-Button (Control Search)
     Capture-View matches
     $result = (Control Hits).Children[0]
@@ -147,6 +166,17 @@ try {
         Press-Button (Control Search)
         Press-Button (Control Hits).Children[0]
         Assert-True ((Control Origin).Text.Contains($case[1])) $case[1]
+        Assert-True ((Control Highlight).Visibility -eq 'Visible') 'highlighted source'
+        if ($case[0] -eq 'conservatory') {
+            Assert-True ((Control After).Children.Count -gt 0) 'surrounding Word paragraphs'
+            Press-Button (Control Next)
+            Assert-True ((Control PageNumber).Text -match '2 of 2' -and (Control Highlight).Visibility -eq 'Collapsed') 'next section'
+            Press-Button (Control Prev)
+            Assert-True ((Control Highlight).Visibility -eq 'Visible') 'previous section'
+            Press-Button (Control Next)
+            Press-Button (Control Jump)
+            Assert-True ((Control Passage).Text -match 'conservatory' -and (Control Highlight).Visibility -eq 'Visible') 'return to citation'
+        }
     }
     $window.Close()
     $window = [FirstSearch]::Create((Join-Path $work 'app'))

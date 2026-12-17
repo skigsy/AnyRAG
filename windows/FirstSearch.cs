@@ -1,4 +1,4 @@
-// Windows presentation layer. The bundled Rust engine owns all file reading and search.
+// Windows presentation layer. Rust owns indexing and search. Windows renders verified PDF pages.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -21,7 +21,7 @@ public sealed partial class FirstSearch : IDisposable
     public sealed class Source { public string path, status; }
     public sealed class Review { public Source[] source_review; public bool inventory_complete, sync_blocked; public int updated_sources, unchanged_sources, removed_sources, deferred_sources; }
     public sealed class Coverage { public int matched_terms; }
-    public sealed class Hit { public Coverage content_coverage; internal LibraryStore.Entry library; internal int position; public string chunk_id, revision, path, text, anchor; public int? page; }
+    public sealed class Hit { public Coverage content_coverage; internal LibraryStore.Entry library; internal int position; public string chunk_id, revision, path, text, anchor, source_hash; public int? page; public int start, end; }
     public sealed class Matches { public Hit[] evidence; }
     public sealed class Citation { public Hit evidence; }
     readonly Window window;
@@ -72,6 +72,7 @@ public sealed partial class FirstSearch : IDisposable
         window.Height = Math.Min(window.Height, SystemParameters.WorkArea.Height);
         window.Closing += (s, e) => {
             if (busy) {
+                installing?.Cancel();
                 closing = true;
                 e.Cancel = true;
                 Label("Message").Text = "Finishing the current step…";
@@ -97,6 +98,8 @@ public sealed partial class FirstSearch : IDisposable
         ActionButton("Refresh").Click += (s,e) => { if (allFolders) AllFolders(); else Refresh(false); };
         ActionButton("SearchAll").Click += (s,e) => AllFolders();
         BindChat();
+        BindSetup();
+        BindReader();
         ActionButton("ClearRecent").Click += (s,e) => {
             if (current == null) return;
             try {
@@ -114,9 +117,7 @@ public sealed partial class FirstSearch : IDisposable
         ActionButton("CancelForget").Click += (s,e) => Show("ForgetBox", false);
         Home();
         ActionButton("Back").Click += (s,e) => {
-            Show("Detail", false);
-            Show("Hits", true);
-            Show("Chat", Turns.Children.Count > 0);
+            CloseReader();
             selected.Focus();
             selected.BringIntoView();
         };
@@ -126,9 +127,7 @@ public sealed partial class FirstSearch : IDisposable
     {
         selected = null;
         Hits.Children.Clear();
-        Box("Passage").Clear();
-        Label("Origin").Text = "";
-        Show("Detail", false);
+        CloseReader();
         Show("Hits", true);
         Show("Chat", Turns.Children.Count > 0);
     }
@@ -185,8 +184,8 @@ public sealed partial class FirstSearch : IDisposable
                 Label("ErrorText").BringIntoView();
             }
             else if (Get<Border>("Detail").Visibility == Visibility.Visible) {
-                Box("Passage").Focus();
-                Box("Passage").BringIntoView();
+                ActionButton("Back").Focus();
+                Get<Border>("Detail").BringIntoView();
             } else if (Hits.Children.Count > 0) {
                 Hits.Children[0].Focus();
                 ((Button)Hits.Children[0]).BringIntoView();
@@ -429,6 +428,7 @@ public sealed partial class FirstSearch : IDisposable
 
     public void Dispose()
     {
+        StopOwned();
         timer.Stop();
         watcher?.Dispose();
         watcher = null;

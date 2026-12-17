@@ -27,6 +27,7 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="#66CDB6"/></Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="White"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Edge" Property="Opacity" Value=".55"/></Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="Edge" Property="Opacity" Value=".8"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -59,14 +60,14 @@
       </LinearGradientBrush>
     </Grid.Background>
     <ScrollViewer Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <StackPanel MaxWidth="860" Margin="36,22">
+      <StackPanel MaxWidth="1320" Margin="36,22">
         <DockPanel LastChildFill="False">
           <TextBlock FontFamily="Georgia" FontSize="30" Foreground="#FFD487"><Italic>Any</Italic>RAG</TextBlock>
           <TextBlock DockPanel.Dock="Right" Foreground="#80DCC5" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="●   ON THIS COMPUTER"/>
         </DockPanel>
         <Border Height="1" Background="#285053" Margin="0,16,0,18"/>
         <StackPanel Name="Panel">
-          <StackPanel Name="Welcome">
+          <StackPanel Name="Welcome" MaxWidth="860">
             <Grid Margin="0,0,0,14">
               <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <StackPanel VerticalAlignment="Center">
@@ -124,7 +125,7 @@
               </StackPanel>
             </DockPanel>
           </StackPanel>
-          <StackPanel Name="Library" Visibility="Collapsed">
+          <StackPanel Name="Library" MaxWidth="1250" Visibility="Collapsed">
             <DockPanel LastChildFill="False">
               <Button Name="Change" KeyboardNavigation.TabIndex="1" Content="←   Home" HorizontalAlignment="Left" Padding="12,7"/>
               <Button Name="Refresh" DockPanel.Dock="Right" KeyboardNavigation.TabIndex="2" Content="↻   Refresh" Padding="12,7"/>
@@ -149,7 +150,13 @@
             </DockPanel>
             <Border Name="Setup" Visibility="Collapsed" Margin="0,10,0,0" CornerRadius="10" Background="#103232" Padding="16,12">
               <StackPanel>
-                <TextBlock Text="Ask a model on this PC" Foreground="#FFDA95" FontWeight="SemiBold"/>
+                <TextBlock Text="Set up AI on this PC" FontFamily="Georgia" FontSize="22" Foreground="#FFDA95"/>
+                <TextBlock Name="Machine" Margin="0,6,0,0" Foreground="#91E5CD" FontSize="14"/>
+                <TextBlock Name="Package" Style="{StaticResource Hint}" Margin="0,4,0,10"/>
+                <CheckBox Name="CpuOnly" Content="Use CPU only" Foreground="#DAF2EB" Margin="0,0,0,9"/>
+                <Button Name="Install" HorizontalAlignment="Left" Style="{StaticResource Primary}" Content="Download and start" Padding="14,9"/>
+                <Expander Name="Manual" Foreground="#C5F4DD" Header="Use an existing server" Margin="0,12,0,2">
+                <StackPanel>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" Text="Open LM Studio, load a downloaded chat model and start its local server in Developer. Or run llama.cpp locally on port 8080."/>
                 <DockPanel>
                   <Button Name="Connect" Content="Find models" DockPanel.Dock="Right" Padding="12,7" Margin="8,0,0,0"/>
@@ -158,6 +165,8 @@
                     <ComboBoxItem Content="llama.cpp  ·  8080"/>
                   </ComboBox>
                 </DockPanel>
+                </StackPanel>
+                </Expander>
                 <ComboBox Name="Models" Padding="8,7" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.Name="Local model"/>
                 <TextBlock Name="Connection" Style="{StaticResource Hint}" Margin="0,7,0,0" Text="Only use a server you trust. Ask sends your question, up to two earlier questions and five excerpts to that server. It may log them."/>
               </StackPanel>
@@ -168,6 +177,10 @@
               <Button Name="Search" KeyboardNavigation.TabIndex="5" DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="10,0,0,0" Content="Search"/>
               <TextBox Name="Question" KeyboardNavigation.TabIndex="4" AutomationProperties.Name="Search words" MaxLength="512"/>
             </DockPanel>
+            <Grid Name="Workspace">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="ReaderColumn" Width="0"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <StackPanel Name="Results">
             <StackPanel Name="History" Visibility="Collapsed" Margin="0,14,0,0">
               <DockPanel LastChildFill="False">
                 <TextBlock Text="RECENT SEARCHES" Foreground="#89E1C9" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
@@ -183,15 +196,45 @@
               <StackPanel Name="Turns"/>
             </StackPanel>
             <StackPanel Name="Hits" Margin="0,8,0,0"/>
-            <Border Name="Detail" Visibility="Collapsed" Background="#FFF2D3" CornerRadius="10" Padding="22" Margin="0,12,0,0">
-              <StackPanel>
-                <TextBlock Foreground="#13554F" FontWeight="Bold" FontSize="13" Text="SAVED PASSAGE"/>
-                <TextBox Name="Passage" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="Georgia" FontSize="21" Padding="0,12" TextWrapping="Wrap"/>
-                <TextBlock Name="Origin" Foreground="#2D5251" FontSize="14"/>
-                <Button Name="Back" HorizontalAlignment="Left" Margin="0,14,0,0" Content="←   Back"/>
               </StackPanel>
-            </Border>
+              <Border Name="Detail" Grid.Column="1" Visibility="Collapsed" Background="#FFF7E4" CornerRadius="12" Padding="18,16" Margin="16,12,0,0" VerticalAlignment="Top">
+                <StackPanel>
+                  <DockPanel>
+                    <Button Name="Back" DockPanel.Dock="Right" Padding="10,5" Content="Close  ×" FontSize="13" AutomationProperties.Name="Close preview"/>
+                    <TextBlock Foreground="#15645D" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Text="SOURCE PREVIEW"/>
+                  </DockPanel>
+                  <TextBlock Name="DocName" Margin="0,8,0,2" Foreground="#132F32" FontFamily="Georgia" FontSize="22"/>
+                  <TextBlock Name="Origin" Foreground="#375656" FontSize="13" Margin="0,0,0,10" MaxHeight="56" TextTrimming="CharacterEllipsis"/>
+                  <DockPanel Name="Nav" Margin="0,2,0,10">
+                    <Button Name="Prev" Content="←" Padding="10,4" AutomationProperties.Name="Previous page"/>
+                    <Button Name="Next" Content="→" Padding="10,4" DockPanel.Dock="Right" AutomationProperties.Name="Next page"/>
+                    <TextBlock Name="PageNumber" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" Foreground="#13554F"/>
+                  </DockPanel>
+                  <ScrollViewer Name="Paper" MaxHeight="480" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                      <StackPanel Name="Before"/>
+                      <Border Name="Highlight" CornerRadius="4" BorderBrush="#CC7B15" BorderThickness="3,0,0,0" Background="#FFE19D" Padding="11,9">
+                        <StackPanel>
+                          <TextBlock Name="Locator" FontWeight="SemiBold" FontSize="12" Foreground="#684009" Margin="0,0,0,4"/>
+                          <TextBox Name="Passage" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="Georgia" FontSize="18" Padding="0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Border>
+                      <StackPanel Name="After"/>
+                      <Image Name="Pdf" Margin="0,10,0,0" Stretch="Uniform" AutomationProperties.Name="Original PDF page"/>
+                    </StackPanel>
+                  </ScrollViewer>
+                  <Button Name="Jump" Margin="0,10,0,0" HorizontalAlignment="Left" Content="Return to citation" Padding="12,6" FontSize="13"/>
+                </StackPanel>
+              </Border>
+            </Grid>
           </StackPanel>
+        </StackPanel>
+        <StackPanel Name="Installing" Visibility="Collapsed" Margin="0,10,0,0">
+          <DockPanel>
+            <Button Name="CancelInstall" DockPanel.Dock="Right" Content="Cancel" Padding="12,6"/>
+            <TextBlock Name="InstallStatus" Foreground="#A2EED9" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+          </DockPanel>
+          <ProgressBar Name="Progress" Height="5" Margin="0,8" Foreground="#FFCF7D" Background="#163E3B" BorderThickness="0"/>
         </StackPanel>
         <TextBlock Name="Message" Margin="0,12,0,0" Foreground="#FFD487" AutomationProperties.LiveSetting="Polite"/>
         <TextBlock Name="ErrorText" Foreground="#FFAD9D" AutomationProperties.LiveSetting="Assertive"/>

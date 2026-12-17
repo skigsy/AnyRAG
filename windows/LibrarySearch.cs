@@ -171,17 +171,4 @@ public sealed partial class FirstSearch
         });
     }
 
-    void Open(Hit hit, Button button)
-    {
-        Work("Checking the saved passage…", "This passage may have changed or moved. Refresh and search again.", async () => {
-            var source = await Reopen(hit);
-            Box("Passage").Text = source.text;
-            Label("Origin").Text = !allFolders && folder == Path.Combine(session, "Sample notes") ?
-                Path.GetFileName(source.path) + "   ·   Sample note" : (Location(source) == "" ? "" : Location(source) + "\n") + source.path;
-            selected = button;
-            Show("Hits", false);
-            Show("Chat", false);
-            Show("Detail", true);
-        });
-    }
 }

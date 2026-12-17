@@ -32,6 +32,7 @@ public sealed partial class FirstSearch
     void BindChat()
     {
         ActionButton("ChatToggle").Click += (s,e) => {
+            DescribeSetup();
             Show("Setup", Get<Border>("Setup").Visibility != Visibility.Visible);
         };
         Get<ComboBox>("Provider").SelectionChanged += (s,e) => Disconnect();
@@ -53,6 +54,7 @@ public sealed partial class FirstSearch
 
     void ClearConversation()
     {
+        CloseReader();
         Turns.Children.Clear();
         questions.Clear();
         Show("Chat", false);
@@ -61,6 +63,7 @@ public sealed partial class FirstSearch
 
     void Disconnect()
     {
+        StopOwned();
         Models.Items.Clear();
         Show("Models", false);
         Show("Ask", false);
@@ -72,12 +75,14 @@ public sealed partial class FirstSearch
     {
         Disconnect();
         Show("Setup", false);
+        Get<Expander>("Manual").IsExpanded = false;
         Get<ComboBox>("Provider").SelectedIndex = 0;
     }
 
     async Task<T> LocalRequest<T>(Request request = null)
     {
-        int port = Get<ComboBox>("Provider").SelectedIndex == 0 ? 1234 : 8080;
+        if (owned != null && owned.HasExited) throw new IOException();
+        int port = owned != null ? ownedPort : Get<ComboBox>("Provider").SelectedIndex == 0 ? 1234 : 8080;
         using (var client = new HttpClient(new HttpClientHandler {
             UseProxy = false, AllowAutoRedirect = false, UseCookies = false
         }) {
@@ -86,13 +91,15 @@ public sealed partial class FirstSearch
         })
         using (var call = new HttpRequestMessage(request == null ? HttpMethod.Get : HttpMethod.Post,
             request == null ? "models" : "chat/completions")) {
+            if (owned != null)
+                call.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ownedKey);
             if (request != null) {
                 using (var buffer = new MemoryStream()) {
                     new DataContractJsonSerializer(typeof(Request)).WriteObject(buffer, request);
                     call.Content = new StringContent(Encoding.UTF8.GetString(buffer.ToArray()), Encoding.UTF8, "application/json");
                 }
             }
-            using (var response = await client.SendAsync(call)) {
+            using (var response = await client.SendAsync(call, installing?.Token ?? System.Threading.CancellationToken.None)) {
                 response.EnsureSuccessStatusCode();
                 using (var stream = await response.Content.ReadAsStreamAsync())
                     return (T)new DataContractJsonSerializer(typeof(T)).ReadObject(stream);
@@ -132,7 +139,7 @@ public sealed partial class FirstSearch
                 Label("Message").Text = "Choose a model and enter a question.";
                 return;
             }
-            ClearMatches();
+            Hits.Children.Clear();
             var hits = (await Find(question)).ToList();
             if (questions.Count > 0) {
                 var context = await Find(questions.Last());

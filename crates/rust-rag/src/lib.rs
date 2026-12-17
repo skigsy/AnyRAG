@@ -315,6 +315,9 @@ enum Command {
         /// Revision from the saved query evidence
         #[arg(long)]
         revision: String,
+        /// Read six passages from this source. Zero selects the cited section.
+        #[arg(long)]
+        preview_page: Option<u32>,
     },
     /// Index embeddings for active passages using an explicit endpoint
     #[cfg(feature = "model")]
@@ -713,9 +716,14 @@ fn run(cli: Cli) -> Result<Value> {
         }
         #[cfg(feature = "note-links")]
         Command::NoteLinks { note, depth } => note_links::run(&mut db, &note, depth),
-        Command::Citation { chunk_id, revision } => {
-            store::open_citation(&mut db, &chunk_id, &revision)
-        }
+        Command::Citation {
+            chunk_id,
+            revision,
+            preview_page,
+        } => match preview_page {
+            Some(page) => store::preview(&mut db, &chunk_id, &revision, page),
+            None => store::open_citation(&mut db, &chunk_id, &revision),
+        },
         #[cfg(feature = "model")]
         Command::Embed {
             embedding,

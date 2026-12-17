@@ -81,6 +81,7 @@
     "docs/assets/anyrag-still.svg",
     "docs/assets/start.svg",
     "docs/assets/desktop-chat.png",
+    "docs/assets/document-reader.png",
     "docs/assets/first-search-windows.png",
     "docs/assets/first-search.svg",
     "docs/assets/anyrag-wordmark.svg",
@@ -171,6 +172,9 @@
     "windows/FirstSearch.xaml",
     "windows/LibrarySearch.cs",
     "windows/LibraryStore.cs",
-    "windows/LocalChat.cs"
+    "windows/LocalChat.cs",
+    "windows/ModelSetup.cs",
+    "windows/DocumentReader.cs",
+    "windows/PdfPageView.cs"
   ]
 }

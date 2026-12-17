@@ -2162,6 +2162,46 @@ pub(crate) fn open_citation(db: &mut Connection, chunk_id: &str, revision: &str)
     }))
 }
 
+/// Read only one section of the cited revision, even for a large workbook.
+pub(crate) fn preview(
+    db: &mut Connection,
+    chunk_id: &str,
+    revision: &str,
+    requested: u32,
+) -> Result<Value> {
+    const SIZE: i64 = 6;
+    let tx = db.transaction()?;
+    let mut passage = passage_by_chunk(&tx)?;
+    let evidence = passage.query_row([chunk_id], |row| passage_evidence(row, chunk_id))?;
+    ensure!(evidence["revision"] == revision, "Stale citation.");
+    let source = evidence["source_id"].as_str().context("Missing source.")?;
+    let (count, before): (i64, i64) = tx.query_row(
+        "SELECT COUNT(*), SUM(row_id < (SELECT row_id FROM chunks WHERE chunk_id=?2))
+         FROM chunks WHERE source_id=?1",
+        params![source, chunk_id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let pages = (count + SIZE - 1) / SIZE;
+    let cited = before / SIZE + 1;
+    let page = if requested == 0 {
+        cited
+    } else {
+        i64::from(requested)
+    };
+    ensure!(page <= pages, "Section outside the document.");
+    let mut select = tx.prepare(
+        "SELECT chunk_id FROM chunks WHERE source_id=?1 ORDER BY row_id LIMIT ?2 OFFSET ?3",
+    )?;
+    let mut items = Vec::new();
+    for id in select.query_map(params![source, SIZE, (page - 1) * SIZE], |r| {
+        r.get::<_, String>(0)
+    })? {
+        let id = id?;
+        items.push(passage.query_row([&id], |row| passage_evidence(row, &id))?);
+    }
+    Ok(json!({"evidence":evidence, "items":items, "section":page, "sections":pages, "cited":cited}))
+}
+
 /// Reopen the first available adjacent text passage for the delivered evidence.
 /// Keep the supplemental passage independently citable and leave ranking intact.
 pub(crate) fn adjacent_context(db: &mut Connection, evidence: &[Value]) -> Result<Option<Value>> {
@@ -2794,6 +2834,30 @@ mod local_ingest_tests {
             )
             .unwrap()
         }
+    }
+
+    #[test]
+    fn preview_is_bounded_and_rejects_stale_revisions() -> Result<()> {
+        let fixture = Fixture::new();
+        let mut db = open(&fixture.state, true)?;
+        fixture.write(
+            "long.txt",
+            format!("{}orchard", "summer ".repeat(3000)).as_bytes(),
+        );
+        fixture.write("elsewhere.txt", b"secret");
+        fixture.scan(&mut db, MAX_BATCH_BYTES, false);
+        let results = query(&mut db, "orchard", 1, false, Mode::Lexical, None)?;
+        let hit = &results["evidence"][0];
+        let id = hit["chunk_id"].as_str().unwrap();
+        let rev = hit["revision"].as_str().unwrap();
+        let cited = preview(&mut db, id, rev, 0)?;
+        assert_eq!(cited["section"], cited["sections"]);
+        let first = preview(&mut db, id, rev, 1)?;
+        assert_eq!(first["items"].as_array().unwrap().len(), 6);
+        assert!(!first.to_string().contains("secret"));
+        assert!(preview(&mut db, id, "wrong", 1).is_err());
+        assert!(preview(&mut db, id, rev, u32::MAX).is_err());
+        Ok(())
     }
 
     #[test]
