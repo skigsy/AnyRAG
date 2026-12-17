@@ -13,3 +13,7 @@ Use the [private Linux runbook](../../infra/private-vm.md) and [operator rehears
 ## Post-build hardening
 
 Run the documented smoke tests for the changed workload. Measure quality and latency before expanding defaults or making provider-specific claims. Keep the deployment guide and limitations aligned with the release evidence.
+
+## First search
+
+Keep the README example reproducible with the packaged Linux image. A reader should be able to find the note, reopen the exact passage, and choose a personal, shared, or graph setup. Keep the illustration legible without motion and the instructions usable without images.

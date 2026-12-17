@@ -13,3 +13,7 @@ The local reranking profile uses a pinned cross-encoder, an authorized candidate
 ## Limits
 
 Scanned tables need a separate OCR worker. The text layer, table association and citation behavior depend on the source and extraction profile. Shared Graph RAG supports bounded paths and requires explicit source and policy configuration. Live deployment behavior depends on the target identity, network, storage and model services.
+
+## Reopening a search result
+
+The [workshop example](../setup.md#try-personal-search-in-the-linux-image) uses a synthetic note. The returned chunk ID and revision identify the passage to reopen. A match alone does not establish that the passage answers a question. The reader can inspect the text before relying on it.

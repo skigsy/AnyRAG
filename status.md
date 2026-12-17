@@ -19,3 +19,5 @@ The Linux image includes Excel support. Build from source for in-process embeddi
 - [Choose a setup](docs/field-guide.md#decision-tree)
 
 The optional OCR worker is experimental for scanned tables. Reranking is opt-in. The AWS recipes have synthetic and offline checks. Live provider deployments require qualification in the target environment.
+
+The [first search example](README.md#see-what-comes-back) shows how to reopen a passage and what happens after the source changes. The README includes a still illustration for readers who prefer reduced motion. The package versions above are unchanged.
