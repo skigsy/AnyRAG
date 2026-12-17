@@ -6,6 +6,8 @@ Use this page to match a claim to a build, a workload, and a check you can run. 
 
 Run `pwsh -NoProfile -STA -File scripts/test_first_search.ps1 -Directory PATH_TO_EXTRACTED_ZIP` on Windows with Python available and port 1234 free. It uses temporary documents and a model fixture. The checks cover two saved folders, a spreadsheet filter, highlights, an offline folder, a retired passage, a cited follow-up, an invented source and a refused redirect.
 
+On a Windows desktop with the PDF renderer, add `-NativePdf` to reopen the original page three times in a separate .NET Framework process and check the exit code. This catches graphics driver faults that can occur after the last page was drawn.
+
 The window test also checks a damaged cache, a stacked and split reader, Word section navigation and returning to the highlighted passage. For the automatic path use [Download and start](setup.md#local-chat-on-windows), ask the deposit question, open its citation, and leave it open for a follow-up. Go Home, then repeat with the cached model. The Windows rehearsal covered CPU and Vulkan, canceled setup, verified downloads and reuse, process cleanup, and navigation in a two-page synthetic PDF.
 
 To repeat the sample with a real local model, start llama.cpp on loopback port 8080 and add `-LiveChat` to that command. The sample shown in the README used Qwen3-4B Q4_K_M with reasoning disabled. The result covers one conversation and citation. Answer quality varies with the model and files.
@@ -14,7 +16,7 @@ To repeat the sample with a real local model, start llama.cpp on loopback port 8
 
 | Build | What you can verify |
 | --- | --- |
-| [v1.7.0 packages](https://github.com/skigsy/AnyRAG/releases/tag/v1.7.0) | Verify both packages and repeat the Windows first search, personal citations, shared search and Graph RAG checks. |
+| [v1.7.1 packages](https://github.com/skigsy/AnyRAG/releases/tag/v1.7.1) | Verify both packages and repeat the Windows first search, personal citations, shared search and Graph RAG checks. |
 | [v1.1.3 packages](https://github.com/skigsy/AnyRAG/releases/tag/v1.1.3) | Check the archive digests and signed build provenance for the Windows x64 ZIP and portable Linux amd64 image. |
 | [v1.0.0 packages](https://github.com/skigsy/AnyRAG/releases/tag/v1.0.0) | Use the checksums and signed build provenance to identify the exact Windows ZIP and Linux image. The Windows receipt covers the standalone CLI. The Linux receipt covers the full operator workflow using the executable from the archived image. |
 
@@ -25,8 +27,8 @@ To repeat the sample with a real local model, start llama.cpp on loopback port 8
 Download the ZIP or Linux image and `SHA256SUMS.txt` from the same release. Compare your archive hash to its entry. With the GitHub CLI installed and signed in, verify the build attestation against the source commit named by the release tag.
 
 ~~~sh
-archive=rust-rag-linux-amd64.tar   # Or rust-rag-1.7.0-windows-x64.zip
-release_tag=v1.7.0
+archive=rust-rag-linux-amd64.tar   # Or rust-rag-1.7.1-windows-x64.zip
+release_tag=v1.7.1
 source_commit=$(gh api "repos/skigsy/AnyRAG/commits/$release_tag" --jq .sha) || exit 1
 gh attestation verify "$archive" --repo skigsy/AnyRAG \
   --source-digest "$source_commit" \

@@ -165,6 +165,7 @@
     "scripts/test_desktop_chat.py",
     "scripts/test_first_search.ps1",
     "scripts/test_native_windows.ps1",
+    "scripts/test_pdf_exit.cs",
     "SECURITY.md",
     "status.md",
     "THIRD_PARTY_NOTICES.md",

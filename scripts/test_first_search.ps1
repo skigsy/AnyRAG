@@ -1,5 +1,5 @@
 # Run in PowerShell 7 (STA) against an extracted Windows ZIP.
-param([Parameter(Mandatory)][string]$Directory, [string]$Screenshots, [switch]$MockChat, [switch]$LiveChat)
+param([Parameter(Mandatory)][string]$Directory, [string]$Screenshots, [switch]$MockChat, [switch]$LiveChat, [switch]$NativePdf)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 $root = (Resolve-Path -LiteralPath $Directory).Path
@@ -157,6 +157,18 @@ try {
     Assert-True ((Control Saved).Children.Count -eq 0) 'temporary folder forgotten'
     python -B (Join-Path $PSScriptRoot 'desktop_fixtures.py') $notes
     if ($LASTEXITCODE) { throw 'Could not generate sample documents.' }
+    if ($NativePdf) {
+        $fx = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+        $probe = Join-Path $work 'test_pdf_exit.exe'
+        Copy-Item -LiteralPath (Join-Path $root 'AnyRAG.exe'),(Join-Path $root 'rust-rag.exe') -Destination $work
+        & "$fx\csc.exe" /nologo /platform:x64 "/out:$probe" "/reference:$work\AnyRAG.exe" `
+            "/reference:$fx\WPF\PresentationCore.dll" "/reference:$fx\WPF\PresentationFramework.dll" `
+            "/reference:$fx\WPF\WindowsBase.dll" "/reference:$fx\System.Xaml.dll" (Join-Path $PSScriptRoot 'test_pdf_exit.cs')
+        if ($LASTEXITCODE) { throw 'Could not compile native PDF check.' }
+        & $probe "$work\reader" $notes
+        if ($LASTEXITCODE) { throw "PDF renderer failed during rendering or shutdown ($LASTEXITCODE)." }
+        'PASS native PDF rendering and process exit'
+    }
     (Control Folder).Text = $notes
     (Control Keep).IsChecked = $true
     Press-Button (Control Start)

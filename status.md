@@ -8,7 +8,8 @@ The [Windows app](docs/setup.md#install-the-windows-zip) reads searchable PDFs, 
 
 | Release | What it provides |
 | --- | --- |
-| [v1.7.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.7.0) | Windows hardware detection, optional model download, local startup and a side-by-side reader with PDF page navigation. |
+| [v1.7.1](https://github.com/skigsy/AnyRAG/releases/tag/v1.7.1) | Windows hardware detection, optional model download, local startup and a side-by-side reader with PDF page navigation. |
+| [v1.7.0](https://github.com/skigsy/AnyRAG/tree/v1.7.0) | Source candidate only. Use v1.7.1 for the Windows PDF shutdown fix. |
 | [v1.6.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.6.0) | Combined library search, highlighted matches, file type filters and optional local chat with citations on Windows. |
 | [v1.5.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.5.0) | Windows document readers, optional saved folders, automatic updates and recent searches. |
 | [v1.3.2](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.2) | Windows first search, refreshed dashboards, and updated spreadsheet and JSON dependencies. |
