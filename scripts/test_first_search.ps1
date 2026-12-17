@@ -1,5 +1,5 @@
 # Run in PowerShell 7 (STA) against an extracted Windows ZIP.
-param([Parameter(Mandatory)][string]$Directory, [string]$Screenshots)
+param([Parameter(Mandatory)][string]$Directory, [string]$Screenshots, [switch]$MockChat, [switch]$LiveChat)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 $root = (Resolve-Path -LiteralPath $Directory).Path
@@ -12,16 +12,17 @@ $window = [FirstSearch]::Create((Join-Path $work 'app'))
     [Windows.Threading.DispatcherSynchronizationContext]::new($window.Dispatcher))
 function Control($name) { $window.FindName($name) }
 function Assert-True($condition, $name) { if (!$condition) { throw "Failed $name" } }
-function Press-Button($button) {
+function Press-Button($button, $expectedError = '') {
     Assert-True $button.IsEnabled $button.Content
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    $timeout = [DateTime]::UtcNow.AddSeconds(40)
+    $timeout = [DateTime]::UtcNow.AddSeconds(105)
     while (!(Control Panel).IsEnabled) {
         if ([DateTime]::UtcNow -gt $timeout) { throw 'Search timed out' }
         $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Background)
         Start-Sleep -Milliseconds 12
     }
-    Assert-True (!(Control ErrorText).Text) (Control ErrorText).Text
+    if ($expectedError) { Assert-True ((Control ErrorText).Text -match $expectedError) $expectedError }
+    else { Assert-True (!(Control ErrorText).Text) (Control ErrorText).Text }
 }
 function Wait-Update {
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
@@ -46,6 +47,53 @@ function Capture-View($name, $width=880, $height=670) {
     try { $png.Save($file) } finally { $file.Dispose() }
 }
 try {
+    if ($MockChat -or $LiveChat) {
+        Press-Button (Control Sample)
+        Assert-True ((Control Ask).Visibility -eq 'Collapsed') 'chat off by default'
+        Press-Button (Control ChatToggle)
+        if ($LiveChat) { (Control Provider).SelectedIndex = 1 }
+        Capture-View setup-small 536 540
+        Press-Button (Control Connect)
+        Assert-True ((Control Ask).Visibility -eq 'Visible') 'local model discovery'
+        (Control Question).Text = 'When do we have to cancel to get our deposit back?'
+        Press-Button (Control Ask)
+        $card = (Control Turns).Children[0].Child
+        Assert-True ($card.Children[1].Text -match 'May 12') "cited answer $((Control Message).Text)"
+        $card.Children[1].Text
+        Capture-View desktop-chat 880 770
+        Capture-View chat-small 536 540
+        Press-Button $card.Children[2]
+        Assert-True ((Control Passage).Text -match 'May 12') 'reopen chat source'
+        Press-Button (Control Back)
+        Assert-True ((Control Chat).Visibility -eq 'Visible') 'return to conversation'
+        (Control Question).Text = 'What exactly will they refund?'
+        Press-Button (Control Ask)
+        Assert-True ((Control Turns).Children.Count -eq 2 -and (Control Turns).Children[0].Child.Children[1].Text -match 'deposit') "follow-up $((Control Message).Text)"
+        (Control Turns).Children[0].Child.Children[1].Text
+        if ($MockChat) {
+            (Control Question).Text = 'refund with invalid reference'
+            Press-Button (Control Ask)
+            Assert-True ((Control Message).Text -match 'usable citations' -and (Control Turns).Children.Count -eq 2) 'reject invented citation'
+        }
+        Press-Button (Control ClearChat)
+        Assert-True ((Control Turns).Children.Count -eq 0) 'chat cleared'
+        (Control Question).Text = 'zyxwvunknown'
+        Press-Button (Control Ask)
+        Assert-True ((Control Message).Text -match 'No matching') 'no model call for empty evidence'
+        if ($MockChat) {
+            (Control Question).Text = 'refund redirect'
+            Press-Button (Control Ask) 'check your local model'
+            Assert-True ((Control Turns).Children.Count -eq 0) 'decline redirected request'
+        }
+        (Control FileType).SelectedIndex = 4
+        (Control Question).Text = 'refund deposit'
+        Press-Button (Control Search)
+        Assert-True ((Control Hits).Children.Count -eq 1) 'keyword search still works'
+        Press-Button (Control Change)
+        Assert-True ((Control Models).Items.Count -eq 0) 'model disconnected on home'
+        'PASS local model, source, follow-up and chat reset'
+        return
+    }
     Assert-True ((Control Sample).IsTabStop -and (Control Search).IsTabStop) 'keyboard access'
     Capture-View welcome
     Capture-View small 536 540
@@ -54,7 +102,7 @@ try {
     Press-Button (Control Search)
     Capture-View matches
     $result = (Control Hits).Children[0]
-    Assert-True ($result.Content.Children[1].Text -match 'May 12') 'sample result'
+    Assert-True ((($result.Content.Children[1].Inlines | ForEach-Object Text) -join '') -match 'May 12') 'sample result'
     Press-Button $result
     Assert-True ((Control Passage).Text -match 'May 12') 'sample citation'
     Capture-View citation
@@ -105,6 +153,46 @@ try {
     Assert-True ((Control Saved).Children.Count -eq 1) 'saved folder after restart'
     Capture-View saved-home
     Capture-View saved-small 536 540
+    $other = Join-Path $work 'Stone collection'
+    [IO.Directory]::CreateDirectory($other) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $other 'quote.md'), 'A sample of azurite from the mine.')
+    (Control Folder).Text = $other
+    (Control Keep).IsChecked = $true
+    Press-Button (Control Start)
+    Press-Button (Control Change)
+    Press-Button (Control SearchAll)
+    Assert-True ((Control Summary).Text -match '2 of 2') 'two available folders'
+    (Control Question).Text = 'azurite'
+    Press-Button (Control Search)
+    Assert-True ((Control Hits).Children.Count -eq 2) 'combined results'
+    Capture-View combined 880 820
+    (Control FileType).SelectedIndex = 3
+    Assert-True ((Control Hits).Children.Count -eq 0) 'filter clears previous results'
+    Press-Button (Control Search)
+    Assert-True ((Control Hits).Children.Count -eq 1) 'spreadsheet filter'
+    $spans = (Control Hits).Children[0].Content.Children[1].Inlines
+    Assert-True (@($spans | Where-Object { $_.Text -eq 'azurite' -and $_.Background }).Count -eq 1) 'highlight'
+    Press-Button (Control Hits).Children[0]
+    Assert-True ((Control Origin).Text.Contains('Inventory!C7')) 'correct folder citation'
+    Press-Button (Control Back)
+    (Control FileType).SelectedIndex = 4
+    Press-Button (Control Search)
+    $outdated = (Control Hits).Children[0]
+    [IO.File]::WriteAllText((Join-Path $other 'quote.md'), 'A different stone now.')
+    $record = Get-ChildItem "$work/app/Libraries" -Recurse -Filter 'library.json' |
+        Where-Object { (Get-Content $_.FullName -Raw | ConvertFrom-Json).Folder -eq $other }
+    & (Join-Path $root 'rust-rag.exe') --state-dir (Join-Path $record.DirectoryName 'index') ingest $other --sync --review --json | Out-Null
+    if ($LASTEXITCODE) { throw 'Retire passage' }
+    Press-Button $outdated 'changed or moved'
+    Assert-True (!(Control Passage).Text) 'retired citation stays closed'
+    [IO.Directory]::Move($other,"$other-away")
+    Press-Button (Control Refresh)
+    Assert-True ((Control Summary).Text -match '1 of 2') 'offline folder skipped'
+    [IO.Directory]::Move("$other-away",$other)
+    Press-Button (Control Change)
+    $row = (Control Saved).Children | Where-Object { $_.Children[1].Content.Children[0].Text -match 'Stone collection' }
+    Press-Button $row.Children[0]
+    Press-Button (Control ConfirmForget)
     Press-Button (Control Saved).Children[0].Children[1]
     Assert-True ((Control Recent).Children.Count -eq 3) 'recent searches after restart'
     Press-Button (Control Recent).Children[0]
@@ -148,7 +236,9 @@ try {
     Assert-True ((Control Saved).Children.Count -eq 0) 'forget saved folder'
     Assert-True (Test-Path -LiteralPath (Join-Path $notes 'parts.xlsx')) 'original preserved'
     Assert-True (!(Get-ChildItem $work -Recurse -Filter 'personal.sqlite3')) 'no saved indexes remain'
-    'PASS desktop documents, temporary and saved search, history, live changes, recovery and removal'
+    python -B (Join-Path $PSScriptRoot 'test_desktop_chat.py') $root
+    if ($LASTEXITCODE) { throw 'Local chat test failed.' }
+    'PASS combined search, highlights, offline folders, desktop documents, temporary and saved search, history, live changes, recovery and removal'
 } finally {
     $window.Close()
     if ((Split-Path $work -Leaf) -match '^anyrag-test-[0-9a-f-]{36}$' -and

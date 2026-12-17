@@ -238,6 +238,9 @@ enum Command {
         question: String,
         #[arg(long, default_value_t = 5)]
         limit: usize,
+        /// Restrict a lexical search to one file extension before ranking
+        #[arg(long, value_parser = ["pdf", "docx", "xlsx", "md", "txt"], conflicts_with = "graph")]
+        file_type: Option<String>,
         /// Expand strong matches through the indexed typed graph
         #[arg(long)]
         graph: bool,
@@ -549,6 +552,7 @@ fn run(cli: Cli) -> Result<Value> {
             result
         }
         Command::Query {
+            file_type,
             question,
             limit,
             graph,
@@ -587,6 +591,7 @@ fn run(cli: Cli) -> Result<Value> {
                     &question,
                     &embedding,
                     RetrievalOptions {
+                        file_type: file_type.as_deref(),
                         limit,
                         graph,
                         mode,
@@ -756,6 +761,7 @@ fn run(cli: Cli) -> Result<Value> {
                 &question,
                 &embedding,
                 RetrievalOptions {
+                    file_type: None,
                     limit,
                     graph,
                     mode,
@@ -1042,7 +1048,8 @@ fn candidate_delivery_preserves_fallback_metadata_and_refreshes_visible_status()
     Ok(())
 }
 
-struct RetrievalOptions {
+struct RetrievalOptions<'a> {
+    file_type: Option<&'a str>,
     limit: usize,
     graph: bool,
     mode: store::Mode,
@@ -1054,21 +1061,29 @@ fn retrieve(
     db: &mut rusqlite::Connection,
     question: &str,
     embedding: &EmbeddingOptions,
-    options: RetrievalOptions,
+    options: RetrievalOptions<'_>,
 ) -> Result<(Value, Option<Value>)> {
     let RetrievalOptions {
+        file_type,
         limit,
         graph,
         mode,
         protect_graph_paths,
         candidate_depth,
     } = options;
+    ensure!(
+        file_type.is_none() || (mode == store::Mode::Lexical && !graph),
+        "File type filtering requires lexical search without graph expansion."
+    );
     let query = |db: &mut rusqlite::Connection, vector: Option<store::VectorQuery<'_>>| {
         let run = |db: &mut rusqlite::Connection, cap| {
             let vector = vector.as_ref().map(|query| store::VectorQuery {
                 fingerprint: query.fingerprint,
                 values: query.values,
             });
+            if let Some(extension) = file_type {
+                return store::query_file_type(db, question, cap, extension);
+            }
             if protect_graph_paths {
                 return store::query_protected_graph(db, question, cap, mode, vector);
             }

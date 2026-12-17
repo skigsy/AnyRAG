@@ -29,3 +29,7 @@ The Windows archive required PowerShell, a state path, and manual copying of two
 ## Desktop library
 
 The previous Windows app created a temporary index and used only the text readers. The Rust command line already supports bounded document workers and reconciliation. A failed read may retain a prior revision. The app must identify incomplete scans, prevent cross-folder results, and keep temporary searches separate from saved folders.
+
+## Searching across saved folders
+
+Each saved folder owns its own SQLite index and lock. Result limits apply during retrieval, so filtering after retrieval can hide matches. Citations require the originating index, chunk and revision. Text from documents and model replies is untrusted. Keep the desktop model connection optional and limited to loopback.

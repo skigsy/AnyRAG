@@ -29,3 +29,7 @@ Before packaging, verify a double-click Windows start, a self-contained example,
 ## Desktop library acceptance
 
 Test a PDF page, a Word paragraph and an Excel cell through the packaged app. Check opt-in storage, recent searches, restart, live edits, deletion, an unavailable folder and forgetting a library without removing originals. Keep temporary search as the default. Rehearse both package workflows and verify the exact signed archives before publishing together.
+
+## Library search and local chat acceptance
+
+Check two independent folders, filters before result limits, visible highlights, an unavailable folder and a retired citation. Verify optional local model discovery, a cited answer, a follow-up and failure without invented sources. Do not send paths, persist conversations or require a model for ordinary search. Recheck the published archives and exact release provenance.

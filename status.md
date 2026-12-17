@@ -1,13 +1,14 @@
 # AnyRAG status
 
-## Desktop library · December 17, 2026
+## Library search and local chat · December 17, 2026
 
-The [Windows app](docs/setup.md#install-the-windows-zip) reads searchable PDFs, DOCX and XLSX alongside text and Markdown. Searches are temporary by default. Saved folders keep their own index and five recent searches locally. Open a saved folder to check for edits and monitor changes. The command line and shared service keep their own indexes.
+The [Windows app](docs/setup.md#install-the-windows-zip) reads searchable PDFs, DOCX and XLSX alongside text and Markdown. Searches are temporary by default. Saved folders keep their own index and five recent searches locally. Open a saved folder to check for edits and monitor changes. [Search all saved folders](docs/setup.md#search-across-folders) combines matches with file type filters and highlights. [Local chat](docs/setup.md#local-chat-on-windows) adds follow-ups and clickable sources when you connect a model. The command line and shared service keep their own indexes.
 
 ## Published packages
 
 | Release | What it provides |
 | --- | --- |
+| [v1.6.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.6.0) | Combined library search, highlighted matches, file type filters and optional local chat with citations on Windows. |
 | [v1.5.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.5.0) | Windows document readers, optional saved folders, automatic updates and recent searches. |
 | [v1.3.2](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.2) | Windows first search, refreshed dashboards, and updated spreadsheet and JSON dependencies. |
 | [v1.3.1](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.1) | Corrected packaged setup, browser graph decisions and exact citation reopening, and shared MCP collection discovery. |

@@ -80,6 +80,7 @@
     "docs/assets/anyrag-motion.svg",
     "docs/assets/anyrag-still.svg",
     "docs/assets/start.svg",
+    "docs/assets/desktop-chat.png",
     "docs/assets/first-search-windows.png",
     "docs/assets/first-search.svg",
     "docs/assets/anyrag-wordmark.svg",
@@ -160,6 +161,7 @@
     "scripts/score_graph_quality.py",
     "scripts/security_check.py",
     "scripts/smoke_practical_gaps.py",
+    "scripts/test_desktop_chat.py",
     "scripts/test_first_search.ps1",
     "scripts/test_native_windows.ps1",
     "SECURITY.md",
@@ -167,6 +169,8 @@
     "THIRD_PARTY_NOTICES.md",
     "windows/FirstSearch.cs",
     "windows/FirstSearch.xaml",
-    "windows/LibraryStore.cs"
+    "windows/LibrarySearch.cs",
+    "windows/LibraryStore.cs",
+    "windows/LocalChat.cs"
   ]
 }

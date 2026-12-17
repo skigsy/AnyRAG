@@ -16,11 +16,12 @@ using Forms = System.Windows.Forms;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
-public sealed class FirstSearch : IDisposable
+public sealed partial class FirstSearch : IDisposable
 {
     public sealed class Source { public string path, status; }
     public sealed class Review { public Source[] source_review; public bool inventory_complete, sync_blocked; public int updated_sources, unchanged_sources, removed_sources, deferred_sources; }
-    public sealed class Hit { public string chunk_id, revision, path, text, anchor; public int? page; }
+    public sealed class Coverage { public int matched_terms; }
+    public sealed class Hit { public Coverage content_coverage; internal LibraryStore.Entry library; internal int position; public string chunk_id, revision, path, text, anchor; public int? page; }
     public sealed class Matches { public Hit[] evidence; }
     public sealed class Citation { public Hit evidence; }
     readonly Window window;
@@ -79,7 +80,7 @@ public sealed class FirstSearch : IDisposable
         window.Closed += (s, e) => Dispose();
         ActionButton("Browse").Click += (s, e) => {
             using (var picker = new Forms.FolderBrowserDialog {
-                Description = "Choose a folder of text or Markdown files", ShowNewFolderButton = false
+                Description = "Choose a folder to search", ShowNewFolderButton = false
             }) {
                 if (picker.ShowDialog() == Forms.DialogResult.OK) {
                     Box("Folder").Text = picker.SelectedPath;
@@ -93,7 +94,9 @@ public sealed class FirstSearch : IDisposable
         Box("Question").KeyDown += (s,e) => { if (e.Key == Key.Enter) Search(); };
         ActionButton("Search").Click += (s,e) => Search();
         ActionButton("Change").Click += (s,e) => { Home(); Box("Folder").Focus(); };
-        ActionButton("Refresh").Click += (s,e) => Refresh(false);
+        ActionButton("Refresh").Click += (s,e) => { if (allFolders) AllFolders(); else Refresh(false); };
+        ActionButton("SearchAll").Click += (s,e) => AllFolders();
+        BindChat();
         ActionButton("ClearRecent").Click += (s,e) => {
             if (current == null) return;
             try {
@@ -113,6 +116,7 @@ public sealed class FirstSearch : IDisposable
         ActionButton("Back").Click += (s,e) => {
             Show("Detail", false);
             Show("Hits", true);
+            Show("Chat", Turns.Children.Count > 0);
             selected.Focus();
             selected.BringIntoView();
         };
@@ -126,17 +130,20 @@ public sealed class FirstSearch : IDisposable
         Label("Origin").Text = "";
         Show("Detail", false);
         Show("Hits", true);
+        Show("Chat", Turns.Children.Count > 0);
     }
 
     // Escape Windows argv syntax, including a trailing slash and quoted search phrases.
     static string Quote(string arg) => "\"" + Regex.Replace(arg, @"(\\*)(""|$)",
         m => new string('\\', 2 * m.Groups[1].Length) + (m.Groups[2].Length > 0 ? "\\\"" : "")) + "\"";
 
-    async Task<T> Run<T>(params string[] args) where T : class
+    Task<T> Run<T>(params string[] args) where T : class => RunIn<T>(session, args);
+
+    async Task<T> RunIn<T>(string directory, params string[] args) where T : class
     {
-        var all = new[] { "--state-dir", Path.Combine(session, "index") }.Concat(args);
+        var all = new[] { "--state-dir", Path.Combine(directory, "index") }.Concat(args);
         var info = new ProcessStartInfo(engine, String.Join(" ", all.Select(Quote))) {
-            WorkingDirectory = session, CreateNoWindow = true, UseShellExecute = false,
+            WorkingDirectory = directory, CreateNoWindow = true, UseShellExecute = false,
             RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8
         };
         using (var process = Process.Start(info)) {
@@ -191,6 +198,10 @@ public sealed class FirstSearch : IDisposable
     void Home()
     {
         Dispose();
+        allFolders = false;
+        unavailable.Clear();
+        ResetChat();
+        Get<ComboBox>("FileType").SelectedIndex = 0;
         ClearMatches();
         Box("Question").Clear();
         Box("Folder").Clear();
@@ -320,7 +331,7 @@ public sealed class FirstSearch : IDisposable
                 "Temporary search. Closing this folder clears the local search copy.";
             Get<Expander>("Review").IsExpanded = false;
             Label("Tip").Text = sample ? "Which deadline matters? Search for the words below." :
-                "Type a few words you remember from a file.";
+                SearchTip;
             Box("Question").Text = sample ? "refund deposit" : "";
             Show("Refresh", !sample);
             Show("Welcome", false);
@@ -378,6 +389,7 @@ public sealed class FirstSearch : IDisposable
         Show("Review", skipped.Length > 0);
         if (review.updated_sources + review.removed_sources > 0 || partial && !wasPartial) {
             ClearMatches();
+            ClearConversation();
             if (Box("Question").Text.Length > 0) Label("Tip").Text = "Your folder changed. Search again for the latest matches.";
         }
         wasPartial = partial;
@@ -413,52 +425,6 @@ public sealed class FirstSearch : IDisposable
         if (hit.anchor.StartsWith("p:")) return "Paragraph " + hit.anchor.Substring(2);
         return hit.anchor.Replace("table:", "Table ").Replace(":row:", " · Row ")
             .Replace(":cell:", " · Cell ").Replace(":p:", " · Paragraph ");
-    }
-
-    void Search()
-    {
-        Work("Looking for matching passages…", "Try a few shorter words, or choose the folder again.", async () => {
-            string words = Box("Question").Text.Trim();
-            ClearMatches();
-            if (words.Length == 0) { Label("Message").Text = "Enter a word or two to search."; return; }
-            var matches = await Run<Matches>("query", "--json", "--", words);
-            if (current != null) {
-                current.Remember(words);
-                RecentSearches();
-            }
-            if (matches.evidence.Length == 0) {
-                Label("Message").Text = "No matches. Try a name or a single word from the file.";
-                return;
-            }
-            foreach (var hit in matches.evidence) {
-                var card = new StackPanel();
-                card.Children.Add(new TextBlock { Text = Path.GetFileName(hit.path) + (Location(hit) == "" ? "" : "   ·   " + Location(hit)) + "   ↗", Foreground = Brushes.Wheat });
-                card.Children.Add(new TextBlock { Margin = new Thickness(0,6,0,0), FontWeight = FontWeights.Normal,
-                    Text = hit.text.Length > 220 ? hit.text.Substring(0,220) + "…" : hit.text });
-                var button = new Button { Content = card, Margin = new Thickness(0,10,0,0),
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch };
-                System.Windows.Automation.AutomationProperties.SetName(button, "Read passage from " + Path.GetFileName(hit.path));
-                button.Click += (s,e) => Open(hit, button);
-                Hits.Children.Add(button);
-            }
-            Label("Tip").Text = "Open a match to read its saved passage, or search again.";
-        });
-    }
-
-    void Open(Hit hit, Button button)
-    {
-        Work("Checking the saved passage…", "Couldn’t reopen this passage. Read the folder again.", async () => {
-            var citation = await Run<Citation>("citation", hit.chunk_id, "--revision", hit.revision, "--json");
-            var source = citation.evidence;
-            if (source == null || source.chunk_id != hit.chunk_id || source.revision != hit.revision)
-                throw new InvalidDataException();
-            Box("Passage").Text = source.text;
-            Label("Origin").Text = folder == Path.Combine(session, "Sample notes") ?
-                Path.GetFileName(source.path) + "   ·   Sample note" : (Location(source) == "" ? "" : Location(source) + "\n") + source.path;
-            selected = button;
-            Show("Hits", false);
-            Show("Detail", true);
-        });
     }
 
     public void Dispose()

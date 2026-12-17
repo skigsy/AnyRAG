@@ -86,6 +86,7 @@
             </Grid>
             <StackPanel Name="Shelf" Margin="0,2,0,12" Visibility="Collapsed">
               <TextBlock Text="YOUR LIBRARY" FontSize="13" Foreground="#89E1C9" FontWeight="Bold" Margin="0,0,0,6"/>
+              <Button Name="SearchAll" HorizontalContentAlignment="Left" Style="{StaticResource Primary}" Margin="0,4,0,9" Content="Search all saved folders   →"/>
               <StackPanel Name="Saved"/>
               <Border Name="ForgetBox" Visibility="Collapsed" Background="#342925" CornerRadius="9" Padding="16">
                 <StackPanel>
@@ -134,8 +135,36 @@
             <Expander Name="Review" KeyboardNavigation.TabIndex="3" Header="Review skipped files" Foreground="#87DECB" Margin="0,8,0,0">
               <TextBlock Name="Skipped" Margin="8" Style="{StaticResource Hint}"/>
             </Expander>
-            <TextBlock Name="Tip" Margin="0,21,0,10"/>
+            <DockPanel Margin="0,14,0,0">
+              <Button Name="ChatToggle" DockPanel.Dock="Right" Padding="14,8" Content="✧   Local chat" AutomationProperties.Name="Set up local chat"/>
+              <ComboBox Name="FileType" HorizontalAlignment="Left" MinWidth="152" Padding="10,7" VerticalContentAlignment="Center"
+                        AutomationProperties.Name="File type" SelectedIndex="0">
+                <ComboBoxItem Content="All file types" Tag=""/>
+                <ComboBoxItem Content="PDF" Tag="pdf"/>
+                <ComboBoxItem Content="Word" Tag="docx"/>
+                <ComboBoxItem Content="Excel" Tag="xlsx"/>
+                <ComboBoxItem Content="Markdown" Tag="md"/>
+                <ComboBoxItem Content="Plain text" Tag="txt"/>
+              </ComboBox>
+            </DockPanel>
+            <Border Name="Setup" Visibility="Collapsed" Margin="0,10,0,0" CornerRadius="10" Background="#103232" Padding="16,12">
+              <StackPanel>
+                <TextBlock Text="Ask a model on this PC" Foreground="#FFDA95" FontWeight="SemiBold"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" Text="Open LM Studio, load a downloaded chat model and start its local server in Developer. Or run llama.cpp locally on port 8080."/>
+                <DockPanel>
+                  <Button Name="Connect" Content="Find models" DockPanel.Dock="Right" Padding="12,7" Margin="8,0,0,0"/>
+                  <ComboBox Name="Provider" Padding="8,7" SelectedIndex="0" AutomationProperties.Name="Local server">
+                    <ComboBoxItem Content="LM Studio  ·  1234"/>
+                    <ComboBoxItem Content="llama.cpp  ·  8080"/>
+                  </ComboBox>
+                </DockPanel>
+                <ComboBox Name="Models" Padding="8,7" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.Name="Local model"/>
+                <TextBlock Name="Connection" Style="{StaticResource Hint}" Margin="0,7,0,0" Text="Only use a server you trust. Ask sends your question, up to two earlier questions and five excerpts to that server. It may log them."/>
+              </StackPanel>
+            </Border>
+            <TextBlock Name="Tip" Margin="0,14,0,9"/>
             <DockPanel>
+              <Button Name="Ask" DockPanel.Dock="Right" Padding="14,9" Content="Ask" Margin="8,0,0,0" Visibility="Collapsed" Style="{StaticResource Primary}"/>
               <Button Name="Search" KeyboardNavigation.TabIndex="5" DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="10,0,0,0" Content="Search"/>
               <TextBox Name="Question" KeyboardNavigation.TabIndex="4" AutomationProperties.Name="Search words" MaxLength="512"/>
             </DockPanel>
@@ -146,13 +175,20 @@
               </DockPanel>
               <WrapPanel Name="Recent"/>
             </StackPanel>
+            <StackPanel Name="Chat" Visibility="Collapsed" Margin="0,12,0,0">
+              <DockPanel LastChildFill="False">
+                <Button Name="ClearChat" Content="Clear chat" DockPanel.Dock="Right" Padding="9,4" FontSize="13"/>
+                <TextBlock Name="ChatTitle" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Text="LOCAL CHAT" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Foreground="#89E1C9"/>
+              </DockPanel>
+              <StackPanel Name="Turns"/>
+            </StackPanel>
             <StackPanel Name="Hits" Margin="0,8,0,0"/>
             <Border Name="Detail" Visibility="Collapsed" Background="#FFF2D3" CornerRadius="10" Padding="22" Margin="0,12,0,0">
               <StackPanel>
                 <TextBlock Foreground="#13554F" FontWeight="Bold" FontSize="13" Text="SAVED PASSAGE"/>
                 <TextBox Name="Passage" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="Georgia" FontSize="21" Padding="0,12" TextWrapping="Wrap"/>
                 <TextBlock Name="Origin" Foreground="#2D5251" FontSize="14"/>
-                <Button Name="Back" HorizontalAlignment="Left" Margin="0,14,0,0" Content="←   Back to matches"/>
+                <Button Name="Back" HorizontalAlignment="Left" Margin="0,14,0,0" Content="←   Back"/>
               </StackPanel>
             </Border>
           </StackPanel>

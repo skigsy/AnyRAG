@@ -1794,18 +1794,35 @@ pub fn validate_query(question: &str, limit: usize) -> Result<()> {
     Ok(())
 }
 
-fn lexical_rank(db: &Connection, terms: &[String], limit: usize) -> Result<Vec<(String, f64)>> {
+fn lexical_rank(
+    db: &Connection,
+    terms: &[String],
+    limit: usize,
+    extension: Option<&str>,
+) -> Result<Vec<(String, f64)>> {
     if terms.is_empty() {
         return Ok(Vec::new());
     }
-    let mut statement = db.prepare(
+    // Filter before LIMIT so a rarer file type cannot be hidden by higher-ranked files.
+    let sql = if extension.is_some() {
         "SELECT c.chunk_id, -bm25(passages) AS score
          FROM passages p JOIN chunks c ON c.row_id=p.rowid
-         WHERE passages MATCH ?1 ORDER BY score DESC, c.chunk_id LIMIT ?2",
-    )?;
-    let rows = statement.query_map(params![terms.join(" OR "), limit as i64], |row| {
-        Ok((row.get(0)?, row.get(1)?))
-    })?;
+         JOIN sources s ON s.source_id=c.source_id
+         WHERE passages MATCH ?1 AND lower(substr(s.path, -length(?3)-1)) = '.' || ?3
+         ORDER BY score DESC, c.chunk_id LIMIT ?2"
+    } else {
+        "SELECT c.chunk_id, -bm25(passages) AS score
+         FROM passages p JOIN chunks c ON c.row_id=p.rowid
+         WHERE passages MATCH ?1 ORDER BY score DESC, c.chunk_id LIMIT ?2"
+    };
+    let mut statement = db.prepare(sql)?;
+    let expression = terms.join(" OR ");
+    let limit = limit as i64;
+    let mut values: Vec<&dyn rusqlite::ToSql> = vec![&expression, &limit];
+    if extension.is_some() {
+        values.push(&extension);
+    }
+    let rows = statement.query_map(values.as_slice(), |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
@@ -2273,7 +2290,25 @@ pub fn query(
     } else {
         GraphQuery::Off
     };
-    Ok(query_impl(db, question, limit, mode, embedding, graph)?.0)
+    Ok(query_impl(db, question, limit, mode, embedding, graph, None)?.0)
+}
+
+pub(crate) fn query_file_type(
+    db: &mut Connection,
+    question: &str,
+    limit: usize,
+    extension: &str,
+) -> Result<Value> {
+    Ok(query_impl(
+        db,
+        question,
+        limit,
+        Mode::Lexical,
+        None,
+        GraphQuery::Off,
+        Some(extension),
+    )?
+    .0)
 }
 
 #[cfg(feature = "aws")]
@@ -2292,6 +2327,7 @@ pub fn query_with_neighbors(
         mode,
         embedding,
         GraphQuery::Blend(Some(lookup)),
+        None,
     )?
     .0)
 }
@@ -2316,7 +2352,16 @@ pub(crate) fn query_protected_graph(
     mode: Mode,
     embedding: Option<VectorQuery<'_>>,
 ) -> Result<Value> {
-    Ok(query_impl(db, question, limit, mode, embedding, GraphQuery::Protect)?.0)
+    Ok(query_impl(
+        db,
+        question,
+        limit,
+        mode,
+        embedding,
+        GraphQuery::Protect,
+        None,
+    )?
+    .0)
 }
 
 #[cfg(feature = "shared")]
@@ -2327,8 +2372,15 @@ pub(crate) fn query_graph_candidates(
     mode: Mode,
     embedding: Option<VectorQuery<'_>>,
 ) -> Result<(Value, GraphPool)> {
-    let (result, candidates) =
-        query_impl(db, question, limit, mode, embedding, GraphQuery::Collect)?;
+    let (result, candidates) = query_impl(
+        db,
+        question,
+        limit,
+        mode,
+        embedding,
+        GraphQuery::Collect,
+        None,
+    )?;
     Ok((result, candidates.context("Missing graph candidate pool.")?))
 }
 
@@ -2339,6 +2391,7 @@ fn query_impl(
     mode: Mode,
     embedding: Option<VectorQuery<'_>>,
     graph: GraphQuery<'_>,
+    extension: Option<&str>,
 ) -> Result<(Value, Option<GraphPool>)> {
     validate_query(question, limit)?;
     let terms = terms(question);
@@ -2353,7 +2406,7 @@ fn query_impl(
         limit
     };
     let mut rankings: Vec<(String, Rank)> = match mode {
-        Mode::Lexical => lexical_rank(&tx, &terms, pool)?
+        Mode::Lexical => lexical_rank(&tx, &terms, pool, extension)?
             .into_iter()
             .map(|(id, score)| {
                 (
@@ -2372,7 +2425,7 @@ fn query_impl(
                 embedding.context("Select an embedding endpoint for vector or hybrid search.")?;
             let semantic = vector::rank(&tx, embedding.fingerprint, embedding.values, pool)?;
             if mode == Mode::Hybrid {
-                hybrid_rank(lexical_rank(&tx, &terms, pool)?, semantic)
+                hybrid_rank(lexical_rank(&tx, &terms, pool, None)?, semantic)
             } else {
                 semantic
                     .into_iter()
@@ -2741,6 +2794,39 @@ mod local_ingest_tests {
             )
             .unwrap()
         }
+    }
+
+    #[test]
+    fn file_type_precedes_result_limit_and_preserves_citations() -> Result<()> {
+        let fixture = Fixture::new();
+        let mut db = open(&fixture.state, true)?;
+        fixture.write("short.md", b"Lantern lantern lantern");
+        fixture.write(
+            "meeting.TXT",
+            b"Please bring the lantern to the tea house on Sunday.",
+        );
+        fixture.scan(&mut db, MAX_BATCH_BYTES, false);
+        let hits = query_file_type(&mut db, "lantern", 1, "txt")?;
+        assert!(
+            hits["evidence"][0]["path"]
+                .as_str()
+                .unwrap()
+                .ends_with("meeting.TXT")
+        );
+        assert_eq!(
+            query_file_type(&mut db, "lantern", 1, "pdf")?["evidence"],
+            json!([])
+        );
+        let unfiltered = query(&mut db, "lantern", 10, false, Mode::Lexical, None)?;
+        assert!(
+            unfiltered["evidence"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|hit| hit["chunk_id"] == hits["evidence"][0]["chunk_id"]
+                    && hit["revision"] == hits["evidence"][0]["revision"])
+        );
+        Ok(())
     }
 
     #[test]
@@ -3151,7 +3237,7 @@ mod local_ingest_tests {
         let question = "Which routing desk applies to Russet RB-127 now?";
         let tx = db.transaction().unwrap();
         let old = hybrid_rank(
-            lexical_rank(&tx, &terms(question), 50).unwrap(),
+            lexical_rank(&tx, &terms(question), 50, None).unwrap(),
             vector::rank(&tx, "offline-test", &[1.0, 0.0], 50).unwrap(),
         );
         let picked = current_revision_candidate(&tx, question).unwrap().unwrap();
