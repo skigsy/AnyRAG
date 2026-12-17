@@ -35,15 +35,18 @@ If somebody changes the agreement and you sync the folder, AnyRAG retires the ol
 
 ### On Windows
 
-1. [Download AnyRAG for Windows x64](https://github.com/skigsy/AnyRAG/releases/download/v1.3.2/rust-rag-1.3.2-windows-x64.zip). Right-click the ZIP, choose **Extract All**, then double-click **AnyRAG.exe** inside the extracted folder.
+1. [Download AnyRAG for Windows x64](https://github.com/skigsy/AnyRAG/releases/download/v1.5.0/rust-rag-1.5.0-windows-x64.zip). Right-click the ZIP, choose **Extract All**, then double-click **AnyRAG.exe** inside the extracted folder.
 2. Choose **Try sample notes** and click **Search**. Open **venue.md** to see which deadline applies.
-3. Select **Choose another folder** → **Browse**, pick a folder of text or Markdown notes, then click **Read this folder**. Search for a few words you remember.
+3. Go **Home** → **Browse** and pick a folder. It can include PDFs with selectable text, Word documents (.docx), Excel workbooks (.xlsx), text files and Markdown notes.
+4. Click **Read this folder**. Search for a name or phrase you remember. Open a result to see where it came from, down to the page, paragraph or spreadsheet cell.
 
 <img src="./docs/assets/first-search-windows.png" width="720" alt="AnyRAG first search window with sample notes and a folder picker" />
 
-The app works offline. It leaves your files in place and clears its temporary search copy on normal exit. [Check the download and see what stays on your computer](docs/setup.md#install-the-windows-zip).
+**Come back to the same files?** Check **Save to my library** before reading the folder. Next time it’ll be waiting on the home screen with your last five searches. AnyRAG checks for changes when you open a saved folder and keeps it updated while you work.
 
-[**Linux walkthrough**](docs/setup.md#try-personal-search-in-the-linux-image) · [**Keep a search index**](docs/setup.md#search-your-own-files) · [**Build from source**](docs/setup.md#install-from-this-repository) · [**All v1.3.2 downloads**](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.2)
+Leave the box unchecked for a one-time search. Both modes work offline. [See how to clear history or forget a folder](docs/setup.md#your-library).
+
+[**Linux walkthrough**](docs/setup.md#try-personal-search-in-the-linux-image) · [**Command-line setup**](docs/setup.md#search-your-own-files) · [**Build from source**](docs/setup.md#install-from-this-repository) · [**All v1.5.0 downloads**](https://github.com/skigsy/AnyRAG/releases/tag/v1.5.0)
 
 ### Set it up with an agent
 
@@ -56,7 +59,7 @@ If the files need to stay on your machine, use a local assistant or follow the m
 <details>
 <summary><strong>Which files can I search?</strong></summary>
 
-Start with plain text or Markdown. The [document readers](docs/setup.md#add-formats-to-a-personal-index) add PDFs with a text layer, Word documents, and Excel workbooks. Availability varies by build. A scanned page needs [separate OCR setup](infra/ocr/README.md).
+The Windows app reads selectable PDF text, the main body of .docx documents and literal cell values in .xlsx files. It skips formulas. For older Word or Excel files, save a copy in the newer format first. Image-only scans need [separate OCR setup](infra/ocr/README.md). [Reader limits and command-line options](docs/setup.md#add-formats-to-a-personal-index)
 
 For a spreadsheet, you can [look up a value by its row and column](docs/setup.md#find-a-value-by-its-row-and-column-labels). In Obsidian, you can [follow links between notes](docs/setup.md#follow-links-in-an-obsidian-vault).
 

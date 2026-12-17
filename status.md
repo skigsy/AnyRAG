@@ -1,13 +1,14 @@
 # AnyRAG status
 
-## Windows first search · December 17, 2026
+## Desktop library · December 17, 2026
 
-The personal dashboard and shared console now use the same navigation, colors, and source icons. The [walkthrough](README.md#see-what-comes-back) starts with a folder of sample notes. The source build uses Calamine 0.39.0 and serde_json 1.0.157. The Windows ZIP adds a graphical first search for sample notes and local text and Markdown folders. It uses a temporary index. The command line remains available for persistent libraries.
+The [Windows app](docs/setup.md#install-the-windows-zip) reads searchable PDFs, DOCX and XLSX alongside text and Markdown. Searches are temporary by default. Saved folders keep their own index and five recent searches locally. Open a saved folder to check for edits and monitor changes. The command line and shared service keep their own indexes.
 
 ## Published packages
 
 | Release | What it provides |
 | --- | --- |
+| [v1.5.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.5.0) | Windows document readers, optional saved folders, automatic updates and recent searches. |
 | [v1.3.2](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.2) | Windows first search, refreshed dashboards, and updated spreadsheet and JSON dependencies. |
 | [v1.3.1](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.1) | Corrected packaged setup, browser graph decisions and exact citation reopening, and shared MCP collection discovery. |
 | [v1.3.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.0) | Signed source inventory, Obsidian links, native Word and Excel table citations, and a Git mirror source recipe. |

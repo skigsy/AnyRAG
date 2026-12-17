@@ -38,6 +38,7 @@
       <Setter Property="Background" Value="#FFD487"/>
     </Style>
     <Style TargetType="TextBox">
+      <Setter Property="IsUndoEnabled" Value="False"/>
       <Setter Property="Padding" Value="12,10"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Background" Value="#F7F5E9"/>
@@ -69,8 +70,8 @@
             <Grid Margin="0,0,0,14">
               <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <StackPanel VerticalAlignment="Center">
-                <TextBlock FontFamily="Georgia" FontSize="36" Text="Find it in your files."/>
-                <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0" Text="Pick a folder or try two sample notes. Search for a few words, then open the passage to check what it says."/>
+                <TextBlock Name="Heading" FontFamily="Georgia" FontSize="34" Text="Find it in your files."/>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0" Text="Search a folder and its subfolders. Open a match to see the exact passage, page or cell."/>
               </StackPanel>
               <Viewbox Grid.Column="1" MaxHeight="112" Margin="10,0,0,0">
                 <Canvas Width="182" Height="132">
@@ -83,33 +84,68 @@
                 </Canvas>
               </Viewbox>
             </Grid>
-            <Border Background="#103232" CornerRadius="12" Padding="22,19" Margin="0,0,0,20">
+            <StackPanel Name="Shelf" Margin="0,2,0,12" Visibility="Collapsed">
+              <TextBlock Text="YOUR LIBRARY" FontSize="13" Foreground="#89E1C9" FontWeight="Bold" Margin="0,0,0,6"/>
+              <StackPanel Name="Saved"/>
+              <Border Name="ForgetBox" Visibility="Collapsed" Background="#342925" CornerRadius="9" Padding="16">
+                <StackPanel>
+                  <TextBlock Name="ForgetText" Margin="0,0,0,12"/>
+                  <WrapPanel>
+                    <Button Name="ConfirmForget" Content="Forget folder" Background="#FFD487" Foreground="#162324"/>
+                    <Button Name="CancelForget" Content="Cancel" Margin="10,0,0,0"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <Border Background="#103232" BorderBrush="#235450" BorderThickness="1" CornerRadius="14" Padding="22,18">
               <StackPanel>
-                <TextBlock Foreground="#89E1C9" FontSize="13" FontWeight="Bold" Text="TRY AN EXAMPLE"/>
-                <TextBlock FontFamily="Georgia" FontSize="23" Margin="0,8,0,15" Text="Can we still get our deposit back?"/>
-                <Button Name="Sample" KeyboardNavigation.TabIndex="0" HorizontalAlignment="Left" Style="{StaticResource Primary}" Content="Try sample notes   →"/>
+                <TextBlock Text="Choose a folder" FontFamily="Georgia" FontSize="23"/>
+                <WrapPanel Margin="0,10,0,12">
+                  <TextBlock Foreground="#FFB296" Text="PDF" FontWeight="Bold"/>
+                  <TextBlock Foreground="#A7CEFF" Text="Word · .docx" Margin="18,0,0,0"/>
+                  <TextBlock Foreground="#84E3BD" Text="Excel · .xlsx" Margin="18,0,0,0"/>
+                  <TextBlock Foreground="#DFE8DE" Text="Text &amp; Markdown" Margin="18,0,0,0"/>
+                </WrapPanel>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Name="Browse" KeyboardNavigation.TabIndex="2" Background="#22534F" Margin="10,0,0,0" Content="Browse…"/>
+                  <TextBox Name="Folder" KeyboardNavigation.TabIndex="1" AutomationProperties.Name="Folder path" ToolTip="Paste a folder path or use Browse"/>
+                </DockPanel>
+                <CheckBox Name="Keep" Foreground="#FFF3D7" VerticalContentAlignment="Center" FontWeight="SemiBold" KeyboardNavigation.TabIndex="3" Margin="0,16,0,4" Content="Save to my library"/>
+                <TextBlock Style="{StaticResource Hint}" Margin="19,0,0,13" Text="Keep a search copy and your last five searches on this PC. Check for changes while the folder is open."/>
+                <Button Name="Start" KeyboardNavigation.TabIndex="4" Style="{StaticResource Primary}" Content="Read this folder   →" HorizontalAlignment="Left"/>
               </StackPanel>
             </Border>
-            <TextBlock FontWeight="SemiBold" Text="Search your own folder"/>
-            <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,12" Text="Start small. This app reads text (.txt) and Markdown (.md) files, including subfolders."/>
-            <DockPanel>
-              <Button DockPanel.Dock="Right" Name="Browse" KeyboardNavigation.TabIndex="2" Margin="10,0,0,0" Content="Browse…"/>
-              <TextBox Name="Folder" KeyboardNavigation.TabIndex="1" AutomationProperties.Name="Folder path" ToolTip="Paste a folder path or use Browse"/>
+            <DockPanel Margin="0,19,0,0">
+              <Button Name="Sample" KeyboardNavigation.TabIndex="5" DockPanel.Dock="Right" Margin="10,0,0,0" Content="Try sample notes   →"/>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Foreground="#89E1C9" FontWeight="SemiBold" FontSize="13" Text="QUICK TOUR"/>
+                <TextBlock Margin="0,3,0,0" Text="Can we still get our deposit back?" FontFamily="Georgia" FontSize="18"/>
+              </StackPanel>
             </DockPanel>
-            <Button Name="Start" KeyboardNavigation.TabIndex="3" Margin="0,12,0,0" Content="Read this folder   →" HorizontalAlignment="Left"/>
           </StackPanel>
           <StackPanel Name="Library" Visibility="Collapsed">
-            <Button Name="Change" KeyboardNavigation.TabIndex="1" Content="←   Choose another folder" HorizontalAlignment="Left" Padding="10,6"/>
-            <TextBlock Name="Title" FontSize="32" FontFamily="Georgia" Margin="0,20,0,8"/>
+            <DockPanel LastChildFill="False">
+              <Button Name="Change" KeyboardNavigation.TabIndex="1" Content="←   Home" HorizontalAlignment="Left" Padding="12,7"/>
+              <Button Name="Refresh" DockPanel.Dock="Right" KeyboardNavigation.TabIndex="2" Content="↻   Refresh" Padding="12,7"/>
+            </DockPanel>
+            <TextBlock Name="Title" FontSize="32" FontFamily="Georgia" Margin="0,18,0,6"/>
             <TextBlock Name="Summary" Style="{StaticResource Hint}"/>
-            <Expander Name="Review" KeyboardNavigation.TabIndex="2" Header="What was skipped?" Foreground="#87DECB" Margin="0,8,0,0">
+            <TextBlock AutomationProperties.LiveSetting="Polite" Name="Sync" Foreground="#85E2C7" FontSize="14" Margin="0,5,0,0"/>
+            <Expander Name="Review" KeyboardNavigation.TabIndex="3" Header="Review skipped files" Foreground="#87DECB" Margin="0,8,0,0">
               <TextBlock Name="Skipped" Margin="8" Style="{StaticResource Hint}"/>
             </Expander>
             <TextBlock Name="Tip" Margin="0,21,0,10"/>
             <DockPanel>
-              <Button Name="Search" KeyboardNavigation.TabIndex="4" DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="10,0,0,0" Content="Search"/>
-              <TextBox Name="Question" KeyboardNavigation.TabIndex="3" AutomationProperties.Name="Search words" MaxLength="512"/>
+              <Button Name="Search" KeyboardNavigation.TabIndex="5" DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="10,0,0,0" Content="Search"/>
+              <TextBox Name="Question" KeyboardNavigation.TabIndex="4" AutomationProperties.Name="Search words" MaxLength="512"/>
             </DockPanel>
+            <StackPanel Name="History" Visibility="Collapsed" Margin="0,14,0,0">
+              <DockPanel LastChildFill="False">
+                <TextBlock Text="RECENT SEARCHES" Foreground="#89E1C9" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                <Button Name="ClearRecent" Content="Clear history" DockPanel.Dock="Right" FontSize="13" Padding="8,4"/>
+              </DockPanel>
+              <WrapPanel Name="Recent"/>
+            </StackPanel>
             <StackPanel Name="Hits" Margin="0,8,0,0"/>
             <Border Name="Detail" Visibility="Collapsed" Background="#FFF2D3" CornerRadius="10" Padding="22" Margin="0,12,0,0">
               <StackPanel>
@@ -123,7 +159,7 @@
         </StackPanel>
         <TextBlock Name="Message" Margin="0,12,0,0" Foreground="#FFD487" AutomationProperties.LiveSetting="Polite"/>
         <TextBlock Name="ErrorText" Foreground="#FFAD9D" AutomationProperties.LiveSetting="Assertive"/>
-        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" FontSize="13" Text="AnyRAG leaves your files alone. It clears the local search copy when you close the app normally."/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" FontSize="13" Name="Privacy" Text="Temporary by default. Your original files stay where they are."/>
       </StackPanel>
     </ScrollViewer>
   </Grid>

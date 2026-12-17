@@ -25,3 +25,7 @@ The locked dependency check flagged Calamine 0.38.0 and serde_json 1.0.154. The 
 ## Windows first search
 
 The Windows archive required PowerShell, a state path, and manual copying of two identifiers to reopen a passage. The bundled engine already returns source review, evidence and revision data. Its Windows feature set reads text and Markdown. Test with synthetic folders and keep the graphical session separate from existing indexes.
+
+## Desktop library
+
+The previous Windows app created a temporary index and used only the text readers. The Rust command line already supports bounded document workers and reconciliation. A failed read may retain a prior revision. The app must identify incomplete scans, prevent cross-folder results, and keep temporary searches separate from saved folders.

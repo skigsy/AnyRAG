@@ -25,3 +25,7 @@ Update the affected dependencies and verify the locked versions against OSV. Che
 ## First search acceptance
 
 Before packaging, verify a double-click Windows start, a self-contained example, folder selection and a clear review of what was skipped. Check a real search, no matches, a reopened citation, cleanup and keyboard navigation. Use the same Rust commands as the manual route. Keep paths and passages local. Compile the Windows interface twice and verify the exact release ZIP again. Retain manual setup and Linux instructions.
+
+## Desktop library acceptance
+
+Test a PDF page, a Word paragraph and an Excel cell through the packaged app. Check opt-in storage, recent searches, restart, live edits, deletion, an unavailable folder and forgetting a library without removing originals. Keep temporary search as the default. Rehearse both package workflows and verify the exact signed archives before publishing together.

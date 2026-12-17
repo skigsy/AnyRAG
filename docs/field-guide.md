@@ -104,7 +104,7 @@ rust-rag --state-dir "$state" ingest "$notes" --json
 rust-rag --state-dir "$state" query "What did I decide about the workshop layout?" --json
 ~~~
 
-On Windows, download the [Windows ZIP](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.2), [verify it](evidence.md#verify-package-provenance), and extract it. Open **AnyRAG.exe** to try the sample or search a folder. For a persistent index, open PowerShell in the extracted folder. The executable can initialize the index directly from this folder with no source checkout or profile file. Set `$notes` to your vault or the folder you want to search.
+On Windows, download the [Windows ZIP](https://github.com/skigsy/AnyRAG/releases/tag/v1.5.0), [verify it](evidence.md#verify-package-provenance), and extract it. Open **AnyRAG.exe** to try the sample or search a folder. For a persistent index, open PowerShell in the extracted folder. The executable can initialize the index directly from this folder with no source checkout or profile file. Set `$notes` to your vault or the folder you want to search.
 
 ~~~powershell
 $state = Join-Path $env:LOCALAPPDATA 'RustRAG-Obsidian'

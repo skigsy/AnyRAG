@@ -151,6 +151,7 @@
     "scripts/check_advisories.py",
     "scripts/check_shared_mutants.py",
     "scripts/check_workspace.py",
+    "scripts/desktop_fixtures.py",
     "scripts/prepare_ettin_reranker.py",
     "scripts/rehearse_company.py",
     "scripts/rehearse_graph_quality.py",
@@ -165,6 +166,7 @@
     "status.md",
     "THIRD_PARTY_NOTICES.md",
     "windows/FirstSearch.cs",
-    "windows/FirstSearch.xaml"
+    "windows/FirstSearch.xaml",
+    "windows/LibraryStore.cs"
   ]
 }

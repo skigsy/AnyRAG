@@ -22,18 +22,22 @@ ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/skigsy/AnyRAG"
 PACKAGE = "rust-rag"
 TARGET = "x86_64-pc-windows-msvc"
-DISTRIBUTION_FEATURES = ["dashboard", "note-links"]
+DISTRIBUTION_FEATURES = ["dashboard", "note-links", "pdf", "docx", "xlsx"]
 EXE = PACKAGE + ".exe"
 CRATE_SOURCE = f"crates/{PACKAGE}"
 BUILDER = "scripts/build_native_release.py"
 SOURCES = (
     ".cargo/config.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "LICENSE",
     f"{CRATE_SOURCE}/Cargo.toml", f"{CRATE_SOURCE}/src", "windows/FirstSearch.cs", "windows/FirstSearch.xaml",
+    "windows/LibraryStore.cs",
 )
 RUST_FLAGS = ("-C", "target-feature=+crt-static", "-C", "link-arg=/Brepro")
 PERMISSIVE = {
     "MIT", "MIT OR Apache-2.0", "Apache-2.0 OR MIT", "Unlicense OR MIT",
     "(MIT OR Apache-2.0) AND Unicode-3.0", "BSD-3-Clause",
+    "0BSD OR MIT OR Apache-2.0", "BSD-3-Clause OR MIT", "CC0-1.0 OR MIT-0 OR Apache-2.0",
+    "(Apache-2.0 OR MIT) AND BSD-3-Clause", "MIT OR Zlib OR Apache-2.0",
+    "Zlib OR Apache-2.0 OR MIT", "Zlib", "Apache-2.0",
 }
 SYNC_NAMES = {"onedrive", "dropbox", "googledrive", "google drive", "iclouddrive"}
 
@@ -171,7 +175,7 @@ def notices_and_sbom(
     for package in dependencies:
         name, version, source = package["name"], package["version"], package["source"]
         checksum = checksums.get((name, version, source))
-        license_id = (package["license"] or "").replace("/", " OR ")
+        license_id = " ".join((package["license"] or "").replace("/", " OR ").split())
         if (source != "registry+https://github.com/rust-lang/crates.io-index"
                 or not checksum or not re.fullmatch(r"[0-9a-f]{64}", checksum)
                 or license_id not in PERMISSIVE):
@@ -181,6 +185,14 @@ def notices_and_sbom(
             path for path in crate.iterdir()
             if path.is_file() and re.match(r"(?i)(license|copying|notice|copyright)([._-]|$)", path.name)
         )
+        # alloc-stdlib omits the workspace license. This is the exact upstream LICENSE
+        # at ae42d22078b98549e987d2f03d12df7b984fde47, also shipped by its sibling.
+        if not texts and (name, version) == ("alloc-stdlib", "0.2.4"):
+            sibling = next(p for p in dependencies if p["name"] == "alloc-no-stdlib")
+            license_path = Path(sibling["manifest_path"]).parent / "LICENSE"
+            if sha256(license_path.read_bytes()) != "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae":
+                raise ValueError("Review the alloc-stdlib workspace license.")
+            texts = [license_path]
         if not texts or ("Unicode-3.0" in license_id and not (crate / "LICENSE-UNICODE").is_file()):
             raise ValueError(f"License texts missing for {name} {version}.")
         for path in texts:
@@ -270,7 +282,8 @@ def build_window(source: Path, output: Path) -> bytes:
     subprocess.run([str(csc), "/noconfig", "/nostdlib+", "/nologo", "/target:winexe", "/platform:x64",
                     "/deterministic+", "/optimize+", "/debug-", "/codepage:65001", f"/out:{output}",
                     *[f"/reference:{framework / ref}.dll" for ref in refs],
-                    "/resource:windows/FirstSearch.xaml,FirstSearch.xaml", "windows/FirstSearch.cs"],
+                    "/resource:windows/FirstSearch.xaml,FirstSearch.xaml",
+                    "windows/FirstSearch.cs", "windows/LibraryStore.cs"],
                    check=True, cwd=source, stdout=sys.stderr)
     return output.read_bytes()
 

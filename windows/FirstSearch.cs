@@ -19,8 +19,8 @@ using Forms = System.Windows.Forms;
 public sealed class FirstSearch : IDisposable
 {
     public sealed class Source { public string path, status; }
-    public sealed class Review { public Source[] source_review; public bool inventory_complete; }
-    public sealed class Hit { public string chunk_id, revision, path, text; }
+    public sealed class Review { public Source[] source_review; public bool inventory_complete, sync_blocked; public int updated_sources, unchanged_sources, removed_sources, deferred_sources; }
+    public sealed class Hit { public string chunk_id, revision, path, text, anchor; public int? page; }
     public sealed class Matches { public Hit[] evidence; }
     public sealed class Citation { public Hit evidence; }
     readonly Window window;
@@ -28,6 +28,14 @@ public sealed class FirstSearch : IDisposable
     string session, folder;
     bool busy, closing;
     Button selected;
+    readonly LibraryStore store;
+    readonly System.Windows.Threading.DispatcherTimer timer = new System.Windows.Threading.DispatcherTimer();
+    LibraryStore.Entry current, pending;
+    FileStream lease;
+    FileSystemWatcher watcher;
+    DateTime nextScan;
+    volatile bool dirty, watcherFault;
+    bool committed, wasPartial;
     T Get<T>(string id) where T : FrameworkElement => (T)window.FindName(id);
     TextBlock Label(string id) => Get<TextBlock>(id);
     TextBox Box(string id) => Get<TextBox>(id);
@@ -41,7 +49,7 @@ public sealed class FirstSearch : IDisposable
         var app = new Application();
         var home = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (String.IsNullOrEmpty(home)) { MessageBox.Show("AnyRAG needs a local Windows user folder."); return; }
-        app.Run(Create(Path.Combine(home, "AnyRAG", "Sessions")));
+        app.Run(Create(Path.Combine(home, "AnyRAG")));
     }
 
     // Also used by the packaged-window test with an isolated directory.
@@ -49,20 +57,23 @@ public sealed class FirstSearch : IDisposable
 
     FirstSearch(string home)
     {
-        root = home;
+        root = Path.GetFullPath(home);
+        store = new LibraryStore(root);
+        timer.Interval = TimeSpan.FromMilliseconds(500);
+        timer.Tick += Tick;
         var assembly = typeof(FirstSearch).Assembly;
         engine = Path.Combine(Path.GetDirectoryName(assembly.Location), "rust-rag.exe");
         using (var stream = assembly.GetManifestResourceStream("FirstSearch.xaml"))
             window = (Window)XamlReader.Load(stream);
         window.DataContext = this;
-        window.ContentRendered += (s,e) => ActionButton("Sample").Focus();
+        window.ContentRendered += (s,e) => Box("Folder").Focus();
         window.Width = Math.Min(window.Width, SystemParameters.WorkArea.Width);
         window.Height = Math.Min(window.Height, SystemParameters.WorkArea.Height);
         window.Closing += (s, e) => {
             if (busy) {
                 closing = true;
                 e.Cancel = true;
-                Label("Message").Text = "Finishing the current step and clearing the search copy…";
+                Label("Message").Text = "Finishing the current step…";
             }
         };
         window.Closed += (s, e) => Dispose();
@@ -81,16 +92,24 @@ public sealed class FirstSearch : IDisposable
         Box("Folder").KeyDown += (s,e) => { if (e.Key == Key.Enter) Start(false); };
         Box("Question").KeyDown += (s,e) => { if (e.Key == Key.Enter) Search(); };
         ActionButton("Search").Click += (s,e) => Search();
-        ActionButton("Change").Click += (s,e) => {
-            Dispose();
-            ClearMatches();
-            Box("Question").Clear();
-            Label("Skipped").Text = Label("Message").Text = Label("Summary").Text = "";
-            Show("Library", false);
-            Show("Welcome", true);
-            Get<ScrollViewer>("Scroll").ScrollToTop();
-            Box("Folder").Focus();
+        ActionButton("Change").Click += (s,e) => { Home(); Box("Folder").Focus(); };
+        ActionButton("Refresh").Click += (s,e) => Refresh(false);
+        ActionButton("ClearRecent").Click += (s,e) => {
+            if (current == null) return;
+            try {
+                current.Recent = new string[0];
+                current.Save();
+                Box("Question").Clear();
+                ClearMatches();
+                RecentSearches();
+            } catch (Exception) { Label("ErrorText").Text = "Couldn’t clear search history. Check write access."; }
         };
+        ActionButton("ConfirmForget").Click += (s,e) => {
+            try { store.Forget(pending); Home(); }
+            catch (Exception) { Label("ErrorText").Text = "Couldn’t forget this folder. Close other AnyRAG windows and try again."; }
+        };
+        ActionButton("CancelForget").Click += (s,e) => Show("ForgetBox", false);
+        Home();
         ActionButton("Back").Click += (s,e) => {
             Show("Detail", false);
             Show("Hits", true);
@@ -131,9 +150,10 @@ public sealed class FirstSearch : IDisposable
         }
     }
 
-    async void Work(string progress, string recovery, Func<Task> step)
+    async void Work(string progress, string recovery, Func<Task> step, bool automatic = false)
     {
         if (busy) return;
+        var previous = Keyboard.FocusedElement;
         busy = true;
         Get<StackPanel>("Panel").IsEnabled = false;
         Label("ErrorText").Text = "";
@@ -143,12 +163,16 @@ public sealed class FirstSearch : IDisposable
             if (Label("Message").Text == progress) Label("Message").Text = "";
         } catch (Exception) {
             Label("Message").Text = "";
+            if (Get<StackPanel>("Welcome").Visibility == Visibility.Visible) Dispose();
+            else if (Label("Sync").Text == "Checking folder…")
+                Label("Sync").Text = "Refresh failed. Results may be out of date.";
             Label("ErrorText").Text = File.Exists(engine) ? recovery :
                 "Extract the whole ZIP first. AnyRAG needs rust-rag.exe in this same folder.";
         } finally {
             busy = false;
             Get<StackPanel>("Panel").IsEnabled = true;
             if (closing) window.Close();
+            else if (automatic) previous?.Focus();
             else if (Label("ErrorText").Text.Length + Label("Message").Text.Length > 0) {
                 Box(Get<StackPanel>("Library").Visibility == Visibility.Visible ? "Question" : "Folder").Focus();
                 Label("ErrorText").BringIntoView();
@@ -164,59 +188,231 @@ public sealed class FirstSearch : IDisposable
         }
     }
 
-    void Start(bool sample)
+    void Home()
     {
-        Work("Reading the notes…", "Couldn’t read this folder. Try a smaller local folder you can open.", async () => {
+        Dispose();
+        ClearMatches();
+        Box("Question").Clear();
+        Box("Folder").Clear();
+        Get<CheckBox>("Keep").IsChecked = false;
+        Label("Skipped").Text = Label("Message").Text = Label("Summary").Text = Label("ErrorText").Text = "";
+        Label("Privacy").Text = "Temporary by default. Your original files stay where they are.";
+        Label("Title").Text = Label("Sync").Text = "";
+        pending = null;
+        Get<WrapPanel>("Recent").Children.Clear();
+        Show("Library", false);
+        Show("Welcome", true);
+        Show("ForgetBox", false);
+        var saved = Get<StackPanel>("Saved");
+        saved.Children.Clear();
+        var items = store.List();
+        Show("Shelf", items.Length != 0);
+        Label("Heading").Text = items.Length == 0 ? "Find it in your files." : "Your folders.";
+        if (store.Damaged) Label("ErrorText").Text = "Some saved folders couldn’t be loaded. Check your local library.";
+        foreach (var item in items) {
+            var row = new DockPanel { Margin = new Thickness(0,4,0,5) };
+            var forget = new Button { Content = "Forget…", Padding = new Thickness(12,9,12,9),
+                Margin = new Thickness(10,0,0,0), Background = Brushes.Transparent };
+            DockPanel.SetDock(forget, Dock.Right);
+            forget.Click += (s,e) => {
+                pending = item;
+                Label("ForgetText").Text = "Forget “" + item.Folder +
+                    "”? This deletes the local index and recent searches. Your files stay in place.";
+                Show("ForgetBox", true);
+                ActionButton("CancelForget").Focus();
+                ActionButton("CancelForget").BringIntoView();
+            };
+            row.Children.Add(forget);
+            var card = new StackPanel();
+            card.Children.Add(new TextBlock { Text = Path.GetFileName(item.Folder) + "    →", Foreground = Brushes.Wheat });
+            card.Children.Add(new TextBlock { Text = item.Folder, FontWeight = FontWeights.Normal,
+                FontSize = 14, Margin = new Thickness(0,3,0,3) });
+            card.Children.Add(new TextBlock { Text = item.Count + (item.Count == 1 ? " file" : " files") +
+                "   ·   Last checked " + item.Checked.ToLocalTime().ToString("g"), FontSize = 13 });
+            var open = new Button { Content = card, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            System.Windows.Automation.AutomationProperties.SetName(open, "Open " + item.Folder);
+            open.Click += (s,e) => Start(false, item);
+            row.Children.Add(open);
+            saved.Children.Add(row);
+        }
+        Get<ScrollViewer>("Scroll").ScrollToTop();
+    }
+
+    void RecentSearches()
+    {
+        var panel = Get<WrapPanel>("Recent");
+        panel.Children.Clear();
+        Show("History", current != null && current.Recent.Length > 0);
+        if (current == null) return;
+        foreach (string words in current.Recent) {
+            var chip = new Button { Content = new TextBlock { Text = words, TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.NoWrap }, ToolTip = words, MaxWidth = 220,
+                FontSize = 14, Padding = new Thickness(10,6,10,6), Margin = new Thickness(0,6,6,0) };
+            chip.Click += (s,e) => { Box("Question").Text = words; Search(); };
+            panel.Children.Add(chip);
+        }
+    }
+
+    static bool LocalFolder(string path)
+    {
+        if (!Regex.IsMatch(path, @"^[A-Za-z]:[\\/]") ||
+            new DriveInfo(path.Substring(0, 1)).DriveType == DriveType.Network ||
+            Directory.GetParent(path) == null || !Directory.Exists(path)) return false;
+        for (var dir = new DirectoryInfo(path); dir != null; dir = dir.Parent)
+            if ((dir.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+        return true;
+    }
+
+    void Start(bool sample, LibraryStore.Entry saved = null)
+    {
+        Work("Reading your files…", "Couldn’t read this folder. Check that it’s local and isn’t open in another AnyRAG window.", async () => {
             Dispose();
-            var path = Box("Folder").Text.Trim().Trim('"');
+            string path = saved?.Folder ?? Box("Folder").Text.Trim().Trim('"');
             if (!sample) {
-                if (!Regex.IsMatch(path, @"^[A-Za-z]:[\\/]") ||
-                    new DriveInfo(path.Substring(0, 1)).DriveType == DriveType.Network ||
-                    !Directory.Exists(path) || Directory.GetParent(Path.GetFullPath(path)) == null) {
-                    Label("Message").Text = "Choose a local folder, such as a folder inside Documents.";
+                if (!LocalFolder(path)) {
+                    Label("Message").Text = saved == null ? "Choose a local folder, such as a folder inside Documents." :
+                        "Folder unavailable. Reconnect the drive or restore the folder, then try again.";
                     return;
                 }
                 path = Path.GetFullPath(path).TrimEnd('\\');
-                if ((root + "\\").StartsWith(path + "\\", StringComparison.OrdinalIgnoreCase)) {
-                    Label("Message").Text = "Choose a smaller folder outside the AnyRAG session area.";
+                if ((root + "\\").StartsWith(path + "\\", StringComparison.OrdinalIgnoreCase) ||
+                    (path + "\\").StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase)) {
+                    Label("Message").Text = "Choose a folder separate from AnyRAG’s own storage.";
                     return;
                 }
             }
-            session = Path.Combine(root, Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(session);
+            bool keep = !sample && (saved != null || Get<CheckBox>("Keep").IsChecked == true);
+            if (keep) {
+                saved = saved ?? store.List().FirstOrDefault(i => String.Equals(i.Folder, path, StringComparison.OrdinalIgnoreCase));
+                var entry = saved ?? store.Create(path);
+                lease = store.Acquire(entry);
+                current = entry;
+                committed = saved != null;
+                session = entry.DirectoryPath;
+                if (saved != null) {
+                    current = store.List().Single(i => i.DirectoryPath == session && i.Folder == path);
+                }
+            } else {
+                session = Path.Combine(root, "Sessions", Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(session);
+            }
             folder = sample ? Path.Combine(session, "Sample notes") : path;
             if (sample) {
                 Directory.CreateDirectory(folder);
-                File.WriteAllText(Path.Combine(folder, "venue.md"),
-                    "The venue will refund the deposit if we cancel by May 12.");
-                File.WriteAllText(Path.Combine(folder, "catering.txt"),
-                    "The caterer needs a final head count by May 20.");
+                File.WriteAllText(Path.Combine(folder, "venue.md"), "The venue will refund the deposit if we cancel by May 12.");
+                File.WriteAllText(Path.Combine(folder, "catering.txt"), "The caterer needs a final head count by May 20.");
             }
-            await Run<object>("init");
-            var review = await Run<Review>("ingest", folder, "--review", "--json");
-            var skipped = review.source_review.Where(x => x.status != "indexed").ToArray();
-            int count = review.source_review.Length - skipped.Length;
-            if (count == 0) {
-                Label("Message").Text = "No readable notes here. Choose a folder with .txt or .md files. PDFs and Office files need another build.";
+            await Run<object>("init", "--upgrade");
+            if (keep) Watch();
+            int count = await Scan();
+            if (count == 0 && saved == null) {
+                Label("Message").Text = "No readable files here. Try text, Markdown, a PDF with selectable text, .docx or .xlsx.";
                 Dispose();
                 return;
             }
+            if (keep) {
+                current.Save();
+                committed = true;
+                timer.Start();
+            }
             Label("Title").Text = Path.GetFileName(folder);
-            Label("Summary").Text = count + (count == 1 ? " file ready" : " files ready") +
-                "   ·   " + skipped.Length + " skipped" +
-                (review.inventory_complete ? "" : "   ·   Partial scan. Try a smaller folder.");
-            Label("Skipped").Text = String.Join("\n", skipped.Take(20).Select(x => x.path + "  ·  " + x.status)) +
-                (skipped.Length > 20 ? "\nShowing the first 20." : "") +
-                "\nOnly readable text and Markdown notes are included.";
-            Show("Review", skipped.Length > 0);
+            Label("Privacy").Text = keep ? "Saved on this PC. Updates run while this folder is open." :
+                "Temporary search. Closing this folder clears the local search copy.";
             Get<Expander>("Review").IsExpanded = false;
             Label("Tip").Text = sample ? "Which deadline matters? Search for the words below." :
                 "Type a few words you remember from a file.";
             Box("Question").Text = sample ? "refund deposit" : "";
+            Show("Refresh", !sample);
             Show("Welcome", false);
             Show("Library", true);
+            RecentSearches();
             Get<ScrollViewer>("Scroll").ScrollToTop();
         });
+    }
+
+    void Watch()
+    {
+        watcher?.Dispose();
+        watcher = null;
+        try {
+            watcher = new FileSystemWatcher(folder) {
+                IncludeSubdirectories = true, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size |
+                    NotifyFilters.FileName | NotifyFilters.DirectoryName
+            };
+            watcher.Changed += Changed;
+            watcher.Created += Changed;
+            watcher.Deleted += Changed;
+            watcher.Renamed += Changed;
+            watcher.Error += (s,e) => { watcherFault = true; dirty = true; };
+            watcher.EnableRaisingEvents = true;
+            watcherFault = false;
+        } catch (Exception) { watcherFault = true; }
+    }
+
+    void Changed(object sender, FileSystemEventArgs args) { dirty = true; }
+
+    void Tick(object sender, EventArgs args)
+    {
+        if (busy || current == null) return;
+        if (dirty) {
+            dirty = false;
+            nextScan = DateTime.UtcNow.AddSeconds(1);
+        } else if (DateTime.UtcNow >= nextScan) Refresh(true);
+    }
+
+    async Task<int> Scan()
+    {
+        var review = await Run<Review>("ingest", folder, "--review", "--sync", "--pdf", "--docx", "--xlsx", "--json");
+        var skipped = review.source_review.Where(x => x.status != "indexed" && x.status != "unchanged"
+            && x.status != "removed").ToArray();
+        int count = review.updated_sources + review.unchanged_sources;
+        bool partial = !review.inventory_complete || review.sync_blocked || review.deferred_sources > 0 ||
+            skipped.Any(x => x.status == "failed");
+        Label("Summary").Text = count + (count == 1 ? " file ready" : " files ready") +
+            "   ·   " + skipped.Length + " skipped" +
+            (partial ? "   ·   Incomplete scan. Earlier copies of unreadable files may still appear." : "");
+        Label("Skipped").Text = String.Join("\n", skipped.Take(20).Select(x => x.path + "  ·  " +
+            (x.status == "failed" ? "Couldn’t read this file" : x.status))) +
+            (skipped.Length > 20 ? "\nShowing the first 20." : "") +
+            "\nScanned images, password-protected files and older Office formats may need conversion.";
+        Show("Review", skipped.Length > 0);
+        if (review.updated_sources + review.removed_sources > 0 || partial && !wasPartial) {
+            ClearMatches();
+            if (Box("Question").Text.Length > 0) Label("Tip").Text = "Your folder changed. Search again for the latest matches.";
+        }
+        wasPartial = partial;
+        var now = DateTime.UtcNow;
+        Label("Sync").Text = (current == null ? "Temporary" : watcherFault ? "Checking every two minutes" : "Auto-update on") +
+            "   ·   Checked " + now.ToLocalTime().ToString("T");
+        if (current != null) { current.Count = count; current.Checked = now; }
+        nextScan = now.AddMinutes(2);
+        return count;
+    }
+
+    void Refresh(bool automatic)
+    {
+        nextScan = DateTime.UtcNow.AddMinutes(2);
+        Work("Checking for changes…", "Update failed. Your saved copy may be out of date. Try Refresh.", async () => {
+            if (!LocalFolder(folder)) {
+                Label("Sync").Text = "Folder unavailable. Showing the last saved copy.";
+                watcherFault = true;
+                return;
+            }
+            Label("Sync").Text = "Checking folder…";
+            if (current != null && watcherFault) Watch();
+            await Scan();
+            current?.Save();
+        }, automatic);
+    }
+
+    static string Location(Hit hit)
+    {
+        if (hit.page.HasValue) return "Page " + hit.page;
+        if (hit.anchor == null) return "";
+        if (hit.anchor.StartsWith("sheet:")) return hit.anchor.Substring(6);
+        if (hit.anchor.StartsWith("p:")) return "Paragraph " + hit.anchor.Substring(2);
+        return hit.anchor.Replace("table:", "Table ").Replace(":row:", " · Row ")
+            .Replace(":cell:", " · Cell ").Replace(":p:", " · Paragraph ");
     }
 
     void Search()
@@ -226,13 +422,17 @@ public sealed class FirstSearch : IDisposable
             ClearMatches();
             if (words.Length == 0) { Label("Message").Text = "Enter a word or two to search."; return; }
             var matches = await Run<Matches>("query", "--json", "--", words);
+            if (current != null) {
+                current.Remember(words);
+                RecentSearches();
+            }
             if (matches.evidence.Length == 0) {
                 Label("Message").Text = "No matches. Try a name or a single word from the file.";
                 return;
             }
             foreach (var hit in matches.evidence) {
                 var card = new StackPanel();
-                card.Children.Add(new TextBlock { Text = Path.GetFileName(hit.path) + "   ↗", Foreground = Brushes.Wheat });
+                card.Children.Add(new TextBlock { Text = Path.GetFileName(hit.path) + (Location(hit) == "" ? "" : "   ·   " + Location(hit)) + "   ↗", Foreground = Brushes.Wheat });
                 card.Children.Add(new TextBlock { Margin = new Thickness(0,6,0,0), FontWeight = FontWeights.Normal,
                     Text = hit.text.Length > 220 ? hit.text.Substring(0,220) + "…" : hit.text });
                 var button = new Button { Content = card, Margin = new Thickness(0,10,0,0),
@@ -254,34 +454,40 @@ public sealed class FirstSearch : IDisposable
                 throw new InvalidDataException();
             Box("Passage").Text = source.text;
             Label("Origin").Text = folder == Path.Combine(session, "Sample notes") ?
-                Path.GetFileName(source.path) + "   ·   Sample note" : source.path + "\nRead this folder again to include edits made since you opened it.";
+                Path.GetFileName(source.path) + "   ·   Sample note" : (Location(source) == "" ? "" : Location(source) + "\n") + source.path;
             selected = button;
             Show("Hits", false);
             Show("Detail", true);
         });
     }
 
-    // Only delete files owned by this unique session. Never recurse into a selected directory.
     public void Dispose()
     {
+        timer.Stop();
+        watcher?.Dispose();
+        watcher = null;
+        dirty = watcherFault = wasPartial = false;
+        lease?.Dispose();
+        lease = null;
         if (session == null) return;
         try {
-            var sample = Path.Combine(session, "Sample notes");
-            var index = Path.Combine(session, "index");
-            if (Directory.Exists(sample)) {
-                File.Delete(Path.Combine(sample, "venue.md"));
-                File.Delete(Path.Combine(sample, "catering.txt"));
-                Directory.Delete(sample);
+            if (current != null) {
+                if (!committed) store.Forget(current);
+            } else {
+                var sample = Path.Combine(session, "Sample notes");
+                if (Directory.Exists(sample)) {
+                    File.Delete(Path.Combine(sample, "venue.md"));
+                    File.Delete(Path.Combine(sample, "catering.txt"));
+                    Directory.Delete(sample);
+                }
+                LibraryStore.RemoveIndex(session);
+                if (Directory.Exists(session)) Directory.Delete(session);
             }
-            if (Directory.Exists(index)) {
-                foreach (string suffix in new[] { "", "-shm", "-wal", "-journal" })
-                    File.Delete(Path.Combine(index, "personal.sqlite3" + suffix));
-                Directory.Delete(index);
-            }
-            if (Directory.Exists(session)) Directory.Delete(session);
         } catch (Exception) {
             MessageBox.Show("Couldn’t clear the temporary copy. Check this folder after closing AnyRAG:\n" + session);
         }
         session = null;
+        current = null;
+        committed = false;
     }
 }

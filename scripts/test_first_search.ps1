@@ -7,7 +7,7 @@ $assembly = [Reflection.Assembly]::LoadFile((Join-Path $root 'AnyRAG.exe'))
 $work = Join-Path ([IO.Path]::GetTempPath()) ('anyrag-test-' + [guid]::NewGuid())
 $notes = Join-Path $work 'My notes & drafts'
 [IO.Directory]::CreateDirectory($notes) | Out-Null
-$window = [FirstSearch]::Create($work)
+$window = [FirstSearch]::Create((Join-Path $work 'app'))
 [Threading.SynchronizationContext]::SetSynchronizationContext(
     [Windows.Threading.DispatcherSynchronizationContext]::new($window.Dispatcher))
 function Control($name) { $window.FindName($name) }
@@ -22,6 +22,14 @@ function Press-Button($button) {
         Start-Sleep -Milliseconds 12
     }
     Assert-True (!(Control ErrorText).Text) (Control ErrorText).Text
+}
+function Wait-Update {
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    while ((Control Hits).Children.Count -or !(Control Panel).IsEnabled) {
+        if ([DateTime]::UtcNow -gt $deadline) { throw 'Automatic update timed out' }
+        $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Background)
+        Start-Sleep -Milliseconds 30
+    }
 }
 function Capture-View($name, $width=880, $height=670) {
     $frame = $window.Content
@@ -74,9 +82,73 @@ try {
     Assert-True ((Control Origin).Text -like '*locker.txt*') 'citation origin'
     Capture-View small-result 536 540
     $window.DataContext.Dispose()
-    Assert-True ((Get-ChildItem -LiteralPath $work -Force | Measure-Object).Count -eq 1) 'session cleanup'
+    Assert-True (!(Get-ChildItem -LiteralPath "$work/app/Sessions" -Force)) 'session cleanup'
     Assert-True ((Get-Content -LiteralPath (Join-Path $notes 'locker.txt')) -eq 'Your spare key is in locker 14.') 'source preserved'
-    'PASS first search, review, recovery, citations, layout and cleanup'
+    Assert-True ((Control Keep).IsChecked -eq $false) 'saved library is opt-in'
+    $window.Close()
+    $window = [FirstSearch]::Create((Join-Path $work 'app'))
+    Assert-True ((Control Saved).Children.Count -eq 0) 'temporary folder forgotten'
+    python -B (Join-Path $PSScriptRoot 'desktop_fixtures.py') $notes
+    if ($LASTEXITCODE) { throw 'Could not generate sample documents.' }
+    (Control Folder).Text = $notes
+    (Control Keep).IsChecked = $true
+    Press-Button (Control Start)
+    Assert-True ((Control Summary).Text -match '4 files.*1 skipped') 'all document readers'
+    foreach ($case in @(@('cabinet','Page 1'),@('conservatory','Paragraph 1'),@('azurite','Inventory!C7'))) {
+        (Control Question).Text = $case[0]
+        Press-Button (Control Search)
+        Press-Button (Control Hits).Children[0]
+        Assert-True ((Control Origin).Text.Contains($case[1])) $case[1]
+    }
+    $window.Close()
+    $window = [FirstSearch]::Create((Join-Path $work 'app'))
+    Assert-True ((Control Saved).Children.Count -eq 1) 'saved folder after restart'
+    Capture-View saved-home
+    Capture-View saved-small 536 540
+    Press-Button (Control Saved).Children[0].Children[1]
+    Assert-True ((Control Recent).Children.Count -eq 3) 'recent searches after restart'
+    Press-Button (Control Recent).Children[0]
+    Assert-True ((Control Question).Text -eq 'azurite') 'repeat last search'
+    Capture-View spreadsheet
+    Press-Button (Control Hits).Children[0]
+    Capture-View cell
+    Press-Button (Control Back)
+    [IO.File]::WriteAllText((Join-Path $notes 'locker.txt'), 'The lemon tree is in the courtyard.')
+    Wait-Update
+    (Control Question).Text = 'courtyard'
+    Press-Button (Control Search)
+    Assert-True ((Control Hits).Children.Count -eq 1) 'automatic edit'
+    [IO.File]::Delete((Join-Path $notes 'locker.txt'))
+    Wait-Update
+    Press-Button (Control Search)
+    Assert-True ((Control Hits).Children.Count -eq 0) 'automatic removal'
+    [IO.File]::WriteAllText((Join-Path $notes 'new.txt'), 'A wooden sundial.')
+    Press-Button (Control Refresh)
+    (Control Question).Text = 'sundial'
+    Press-Button (Control Search)
+    Assert-True ((Control Hits).Children.Count -eq 1) 'manual refresh'
+    Assert-True ((Control Recent).Children.Count -eq 5) 'history bound'
+    Press-Button (Control ClearRecent)
+    Assert-True ((Control Recent).Children.Count -eq 0) 'clear recent'
+    Press-Button (Control Change)
+    Assert-True ((Control Keep).IsChecked -eq $false) 'no inherited opt-in'
+    $away = Join-Path $work 'offline'
+    [IO.Directory]::Move($notes,$away)
+    Press-Button (Control Saved).Children[0].Children[1]
+    Assert-True ((Control Message).Text -match 'unavailable') 'missing folder'
+    [IO.Directory]::Move($away,$notes)
+    Press-Button (Control Saved).Children[0].Children[1]
+    Assert-True ((Control Recent).Children.Count -eq 0) 'history remains cleared'
+    Press-Button (Control Change)
+    Press-Button (Control Saved).Children[0].Children[0]
+    Press-Button (Control CancelForget)
+    Assert-True ((Control Saved).Children.Count -eq 1) 'cancel forgetting'
+    Press-Button (Control Saved).Children[0].Children[0]
+    Press-Button (Control ConfirmForget)
+    Assert-True ((Control Saved).Children.Count -eq 0) 'forget saved folder'
+    Assert-True (Test-Path -LiteralPath (Join-Path $notes 'parts.xlsx')) 'original preserved'
+    Assert-True (!(Get-ChildItem $work -Recurse -Filter 'personal.sqlite3')) 'no saved indexes remain'
+    'PASS desktop documents, temporary and saved search, history, live changes, recovery and removal'
 } finally {
     $window.Close()
     if ((Split-Path $work -Leaf) -match '^anyrag-test-[0-9a-f-]{36}$' -and

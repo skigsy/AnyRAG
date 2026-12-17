@@ -25,11 +25,11 @@ Replace the sample question with one about your files. Copy the `chunk_id` and `
 
 ### Search a private team collection
 
-Use the v1.3.2 Linux image or a source build with `shared`. A private deployment needs an identity issuer, HTTPS, and an administrator to configure a source folder and collection grants. The administrator runs `service-doctor`, starts the service and waits for the first sync. The reader asks the question at `POST /v1/query` and reopens the result at `GET /v1/evidence/{chunk_id}` under the same signed identity. The [dashboard Search view](../infra/review/README.md#search-authorized-documents) and [signed MCP search](../crates/rust-rag/README.md#guided-relationships-on-a-shared-service) use the same grants and evidence. [Private service runbook](../infra/private-vm.md#prepare-trusted-inputs) · [Try it with a synthetic identity](../infra/private-vm.md#synthetic-identity-and-tls-on-a-disposable-vm)
+Use the v1.5.0 Linux image or a source build with `shared`. A private deployment needs an identity issuer, HTTPS, and an administrator to configure a source folder and collection grants. The administrator runs `service-doctor`, starts the service and waits for the first sync. The reader asks the question at `POST /v1/query` and reopens the result at `GET /v1/evidence/{chunk_id}` under the same signed identity. The [dashboard Search view](../infra/review/README.md#search-authorized-documents) and [signed MCP search](../crates/rust-rag/README.md#guided-relationships-on-a-shared-service) use the same grants and evidence. [Private service runbook](../infra/private-vm.md#prepare-trusted-inputs) · [Try it with a synthetic identity](../infra/private-vm.md#synthetic-identity-and-tls-on-a-disposable-vm)
 
 ### Confirm a relationship across files
 
-Start with the v1.3.2 Linux image and [walk through Graph RAG with declared links](../infra/private-vm.md#try-graph-rag-with-declared-links). The walkthrough uses two Markdown files, a signed reviewer and two readers. It works without a model server. A guided lookup previews the start entity, ordered relations and applicable setting. The reader confirms the interpretation and reopens the evidence for each hop. Add [model extraction](../infra/private-vm.md#enable-company-graph-rag) when links need to come from prose. [Dashboard](../infra/review/README.md#confirm-a-read-only-lookup) · [Shared MCP](../crates/rust-rag/README.md#guided-relationships-on-a-shared-service) · [Upgrade or roll back](../infra/private-vm.md#upgrade-or-roll-back-the-service)
+Start with the v1.5.0 Linux image and [walk through Graph RAG with declared links](../infra/private-vm.md#try-graph-rag-with-declared-links). The walkthrough uses two Markdown files, a signed reviewer and two readers. It works without a model server. A guided lookup previews the start entity, ordered relations and applicable setting. The reader confirms the interpretation and reopens the evidence for each hop. Add [model extraction](../infra/private-vm.md#enable-company-graph-rag) when links need to come from prose. [Dashboard](../infra/review/README.md#confirm-a-read-only-lookup) · [Shared MCP](../crates/rust-rag/README.md#guided-relationships-on-a-shared-service) · [Upgrade or roll back](../infra/private-vm.md#upgrade-or-roll-back-the-service)
 
 ### List the sources a reader can access
 
@@ -66,23 +66,30 @@ Choose the features you need. Re-run install with the same options and `--force`
 
 ## Install the Windows ZIP
 
-[Download the Windows x64 ZIP](https://github.com/skigsy/AnyRAG/releases/download/v1.3.2/rust-rag-1.3.2-windows-x64.zip) from the [v1.3.2 release](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.2). Use a Windows desktop with .NET Framework 4.8. [Verify the package](evidence.md#verify-package-provenance), choose **Extract All** and keep the extracted files together. Open **AnyRAG.exe**.
+[Download the Windows x64 ZIP](https://github.com/skigsy/AnyRAG/releases/download/v1.5.0/rust-rag-1.5.0-windows-x64.zip) from the [v1.5.0 release](https://github.com/skigsy/AnyRAG/releases/tag/v1.5.0). Use a Windows desktop with .NET Framework 4.8. [Verify the package](evidence.md#verify-package-provenance), choose **Extract All** and keep the extracted files together. Open **AnyRAG.exe**.
 
 - **Try sample notes** fills in `refund deposit`. Press Enter, then open the venue result to check the May 12 deadline.
-- **Browse** lets you pick a small folder on a local drive. Select **Read this folder** to include its subfolders. Only readable text and Markdown notes are searchable here. Expand **What was skipped?** if files are missing. For PDFs, Word or Excel, see [optional readers](#install-from-this-repository).
-- Search for words from a note. Open a match to read the passage saved when you selected the folder. To see recent edits, select **Choose another folder** and read it again.
+- **Browse** opens a local folder picker. You can also paste a path. Start with a small folder you trust. AnyRAG reads its subfolders too.
+- For a one-time search, leave **Save to my library** unchecked. Click **Read this folder**, enter a few words, then open a result. Choose **Refresh** after editing a file.
+- AnyRAG reads text and Markdown, PDFs with selectable text, the main body and tables of .docx files, and literal cells in .xlsx workbooks. Look for the page, paragraph or worksheet cell beside the filename. Expand **Review skipped files** to see the first 20 issues. Image-only scans need OCR. Password-protected documents, older Office formats and formula results are outside this workflow.
 
-The app runs the included Rust tool locally. It keeps a separate temporary index in `%LOCALAPPDATA%\AnyRAG\Sessions` and removes its own copy when you switch folders or close normally. A crash or interrupted cleanup can leave a copy there. Close all AnyRAG windows before removing leftover session folders. Keep sensitive files on a private computer. Local process monitoring may record command arguments such as paths and search words.
+### Your library
+
+Select **Save to my library** before reading a folder to keep it on this computer. **Home** lists saved folders. Each one has its own searchable copy and up to five recent searches. Open a folder and select a recent search to run it again. **Clear history** removes those searches. To remove a folder’s index and history, use **Home** → **Forget…** → **Forget folder**. Your original files stay in place.
+
+A saved folder refreshes when you open it, after changes while it’s open, and every two minutes to catch missed changes. **Refresh** checks immediately. No background service runs after you close the app. A missing drive leaves the saved copy in place. Reconnect the drive and reopen the folder. An incomplete scan can retain older passages, including an earlier readable version of a file. Check any warning and refresh before relying on a result.
+
+The app runs the Rust engine on your PC. Temporary copies in `%LOCALAPPDATA%\AnyRAG\Sessions` are removed on normal close or when you return home. A crash can leave a copy there. Close all windows before removing leftover temporary sessions. Saved indexes, folder paths and recent searches live in `%LOCALAPPDATA%\AnyRAG\Libraries` until you forget them. Use a private Windows account and protect backups. The app adds no separate encryption. Local process monitoring can record folder paths and search words.
 
 ### Verify the ZIP and use the command line
 
-For a persistent library, the dashboard or Obsidian links, use the included **rust-rag.exe** from PowerShell. The following steps also check the ZIP before extraction.
+For a separate command-line index, the dashboard or Obsidian links, use the included **rust-rag.exe** from PowerShell. The following steps also check the ZIP before extraction.
 
 Put the standalone Windows x64 ZIP and its release checksum manifest in the same local folder. In PowerShell, change to that folder and run:
 
 ~~~powershell
 & {
-  $archive = 'rust-rag-1.3.2-windows-x64.zip'
+  $archive = 'rust-rag-1.5.0-windows-x64.zip'
   $expected = @(Get-Content -LiteralPath 'SHA256SUMS.txt' -ErrorAction Stop |
     Where-Object { $_ -match ('^[a-fA-F0-9]{64}  ' + [regex]::Escape($archive) + '$') } |
     ForEach-Object { ($_ -split '  ', 2)[0] })
@@ -105,7 +112,7 @@ The ZIP supplies `rust-rag.exe`, bundles SQLite, and supports explicit Obsidian 
 
 ## Try personal search in the Linux image
 
-On a Linux amd64 machine with Docker, [verify and load the v1.3.2 image](../infra/private-vm.md#load-a-reviewed-release-archive). In the same shell, as a regular user with Docker access, create a private workspace and run an offline search:
+On a Linux amd64 machine with Docker, [verify and load the v1.5.0 image](../infra/private-vm.md#load-a-reviewed-release-archive). In the same shell, as a regular user with Docker access, create a private workspace and run an offline search:
 
 ~~~sh
 work=$(mktemp -d) || exit 1
@@ -459,7 +466,7 @@ Inspect `candidate_selection` for the configured depth, fetched count, returned 
 
 For team use, choose a trusted OIDC issuer and enforce grants with the [shared profile](../infra/shared.profile.example.json) and [private VM runbook](../infra/private-vm.md). For company Graph RAG, use `rust-rag plan company --json` to start with the portable shared service and select a target. The [deployment recipes](../infra/README.md#deployment-targets) describe host and provider requirements. The [reference](rag-reference.md) explains adapters you can integrate, including pgvector and rerankers.
 
-Use the v1.3.2 portable Linux image or a source build with `shared` to enable a collection publication policy. A team can publish routine catalog links automatically and send prose, conflicts, or high-impact links to review. Reviewers use their own signed tokens and need read and review grants for the collection. [Company publication and review](../infra/private-vm.md#review-shared-graph-relationships) · [Operator rehearsal](rehearsal.md)
+Use the v1.5.0 portable Linux image or a source build with `shared` to enable a collection publication policy. A team can publish routine catalog links automatically and send prose, conflicts, or high-impact links to review. Reviewers use their own signed tokens and need read and review grants for the collection. [Company publication and review](../infra/private-vm.md#review-shared-graph-relationships) · [Operator rehearsal](rehearsal.md)
 
 ### Rehearse private Graph RAG with synthetic sources
 
@@ -564,7 +571,7 @@ Query results are candidate context, including weak matches. Verify the cited te
 Build the minimal x64 archive with [the release builder](../scripts/build_native_release.py) from a reviewed commit. Choose a short output path outside sync folders. The builder creates two MSVC build trees under the output parent, and deep paths can prevent the bundled SQLite object from being written. Keep the ZIP, SHA-256 manifest, SBOM, and provenance together. For the clean client check, copy the ZIP and [test script](../scripts/test_native_windows.ps1) to the guest. Use a standard account with a Unicode profile path containing spaces and a locally redirected Documents folder. Disconnect networking before running.
 
 ~~~powershell
-powershell.exe -NoProfile -File .\test_native_windows.ps1 -Archive .\rust-rag-1.3.2-windows-x64.zip -ExpectedSha256 <recorded-ZIP-SHA256>
+powershell.exe -NoProfile -File .\test_native_windows.ps1 -Archive .\rust-rag-1.5.0-windows-x64.zip -ExpectedSha256 <recorded-ZIP-SHA256>
 ~~~
 
 Record Defender and SmartScreen observations for the exact distribution bytes. The isolated Windows container test and host walkthrough are separate from this guest check.
