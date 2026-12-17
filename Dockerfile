@@ -33,7 +33,7 @@ RUN set -eu; \
     done; \
     if [ "$WITH_AWS" = 0 ]; then \
         test -s /build/dependency-notices/pulldown-cmark-0.13.6/LICENSE; \
-        test -s /build/dependency-notices/calamine-0.38.0/LICENSE-MIT.md; \
+        test -s /build/dependency-notices/calamine-0.39.0/LICENSE-MIT.md; \
     fi
 
 FROM ${RUNTIME_IMAGE} AS runtime

@@ -24,7 +24,7 @@ pub(super) fn render(snapshot: &Snapshot) -> String {
 
 pub(super) fn live_shell(show_review_queue: bool) -> String {
     let review_link = if show_review_queue {
-        r##"<a href="#graph-review" hidden>Graph review</a>"##
+        r##"<a href="#graph-review" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M8 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0m14 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 7l8 4M8 17l8-4"/></svg>Graph review</a>"##
     } else {
         ""
     };
@@ -34,14 +34,15 @@ pub(super) fn live_shell(show_review_queue: bool) -> String {
         "Last successful refresh",
         "—",
         r#"<section class="panel pair" id="pairing" aria-labelledby="pair-title">
-  <div class="panel-head"><h2 id="pair-title">Connect this browser</h2><span class="label">Local session</span></div>
+  <div class="panel-head"><span class="label">Local session</span><h2 id="pair-title">Connect this browser</h2></div>
   <div class="panel-body">
-    <p>Enter the access code shown in the terminal that started the dashboard.</p>
+    <p>Copy the access code from the terminal where you started AnyRAG. It connects this browser to your local index.</p>
     <form id="pair-form" method="post" autocomplete="off">
       <label for="access-code">Access code</label>
       <input id="access-code" type="password" maxlength="64" required autocomplete="off" spellcheck="false" autocapitalize="off">
       <button type="submit">Connect</button>
     </form>
+    <p class="pair-hint">A new dashboard session gets a new code.</p>
   </div>
 </section>"#,
         "",
@@ -104,11 +105,14 @@ fn page(
 <div class="frame">
   <aside class="rail">
     <div class="rail-inner">
-      <div class="brand"><span class="wordmark">Any<span>RAG</span></span><span class="label product">Operator console</span></div>
+      <div class="brand"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 40 40" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="m2 24 18 10 18-10v5L20 39 2 29Z" fill="#348b81"/><path d="m2 16 18 10 18-10v5L20 31 2 21Z" fill="#75d3ba"/><path d="m2 11 18-10 18 10-18 10Z" fill="#fbf2df"/><path d="m15 14 12-7" stroke="#b6761e" stroke-width="3"/></svg><span class="wordmark">Any<span>RAG</span></span><span class="label product">Personal index</span></div>
       <nav aria-label="Dashboard sections">
-        <a href="#overview" aria-current="location">Overview</a><a href="#pipeline">Coverage</a><a href="#indexed-sources" hidden>Sources</a><a href="#recent-activity">Activity</a>{review_link}
+        <a href="#overview" aria-current="location"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z"/></svg>Overview</a>
+        <a href="#pipeline"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5"/></svg>Coverage</a>
+        <a href="#indexed-sources" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18"/></svg>Sources</a>
+        <a href="#recent-activity"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Activity</a>{review_link}
       </nav>
-      <p class="index-scope"><strong>Personal index</strong><span>Read-only</span></p>
+      <p class="index-scope"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3 M12 15v2"/></svg><span>Read-only access</span></p>
     </div>
   </aside>
   <main id="overview" aria-labelledby="workspace-title"{view}>
@@ -185,11 +189,11 @@ pub(super) fn cards(snapshot: &Snapshot, review: Option<&anyhow::Result<ReviewQu
         let sync_detail = if snapshot
             .history
             .last_complete_reconciliation_unix_seconds
-            .is_some()
+            .is_none()
         {
-            "via <code>--sync</code>"
+            "Run <code>ingest --sync</code> to reconcile changed files."
         } else {
-            "A regular ingest can complete without syncing"
+            ""
         };
         let more = match attention.len().saturating_sub(usize::from(!empty)) {
             0 => String::new(),
@@ -208,22 +212,30 @@ pub(super) fn cards(snapshot: &Snapshot, review: Option<&anyhow::Result<ReviewQu
             html,
             r#"
 <section class="index-status" id="index-status" aria-labelledby="index-health">
+<svg class="traces" viewBox="0 0 270 110" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+  <path d="M270 18H170l-29 29H65m205-15h-91l-32 32H91m179 9h-57l-33-33"/>
+  <path d="M270 91h-44l-25-25h-27l-20 20h-43m159 17h-72l-11-11h-32"/>
+  <circle cx="62" cy="47" r="3"/><circle cx="88" cy="64" r="3"/><circle cx="108" cy="86" r="3"/>
+  <circle cx="178" cy="38" r="3"/><circle cx="152" cy="92" r="3"/>
+</svg>
 <dl class="metrics">
-  <div class="metric"><dt class="label">Sources</dt><dd class="number">{sources}</dd></div>
-  <div class="metric"><dt class="label">Passages</dt><dd class="number">{chunks}</dd></div>
-  <div class="metric"><dt class="label">Graph coverage</dt>{graph_total}</div>
+  <div class="metric"><dt class="label"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18"/></svg>Sources</dt><dd class="number">{sources}</dd></div>
+  <div class="metric"><dt class="label"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M5 3h10l4 4v14H5z M14 3v6h5M9 13h6M9 17h4"/></svg>Passages</dt><dd class="number">{chunks}</dd></div>
+  <div class="metric"><dt class="label"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M8 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0m14 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 7l8 4M8 17l8-4"/></svg>Graph coverage</dt>{graph_total}</div>
 </dl>
 <div class="status-strip">
   <div class="verdict" data-tone="{tone}">
     <span class="verdict-icon" aria-hidden="true">{icon}</span>
     <div><p class="verdict-label" id="verdict-label">Index status</p><h2 id="index-health">{headline}</h2>{more}</div>
   </div>
-  <dl class="sync"><dt class="label">Last full sync</dt><dd>{sync}</dd><dd class="muted">{sync_detail}</dd></dl>
+  <dl class="sync"><dt>Last full sync</dt><dd>{sync}</dd><dd class="muted">{sync_detail}</dd></dl>
 </div>
 </section>
 "#,
         );
-        overview_charts(&mut html, &snapshot.history);
+        if snapshot.history.recent_queries.is_some() || snapshot.history.latest_ingest.is_some() {
+            overview_charts(&mut html, &snapshot.history);
+        }
         html.push_str(r#"<div class="work" id="index-work">"#);
         next(&mut html, &attention);
         let _ = write!(
@@ -234,7 +246,7 @@ pub(super) fn cards(snapshot: &Snapshot, review: Option<&anyhow::Result<ReviewQu
     <div class="coverage-map" aria-label="How the index is built">
       <div><h3>Sources</h3><p>{sources} indexed</p></div>
       <div><h3>Passages</h3><p>{chunks} extracted</p></div>
-      <div><h3>Retrieval</h3><p>Keyword, vector, and graph coverage below</p></div>
+      <div><h3>Retrieval</h3><p>Compare search methods below</p></div>
     </div>
     <div class="pipeline">
       <div class="ledger-head" aria-hidden="true"><span>Search mode</span><span>Coverage</span><span>Passages</span></div>
@@ -692,7 +704,7 @@ fn attention(snapshot: &Snapshot, review: Option<&anyhow::Result<ReviewQueue>>) 
         let (title, detail) = if history.state == "disabled" {
             (
                 "Activity recording is off",
-                "The CLI records aggregate activity only when you opt in.",
+                "Run <code>history enable</code> to see search times and file changes here.",
             )
         } else {
             (
@@ -743,8 +755,9 @@ fn next(html: &mut String, items: &[Attention]) {
         items.len()
     );
     if items.is_empty() {
-        html.push_str(r#"<p class="panel-body muted">No issues in the current coverage and recorded activity.</p></section>"#);
-        return;
+        html.push_str(
+            r#"<p class="panel-body muted">No issues in search coverage or recorded activity.</p>"#,
+        );
     }
     html.push_str(r#"<ul class="attention-list">"#);
     for item in items {
@@ -758,7 +771,14 @@ fn next(html: &mut String, items: &[Attention]) {
         }
         html.push_str("</div></li>");
     }
-    html.push_str("</ul></section>");
+    html.push_str(
+        r##"</ul>
+<nav class="shortcuts" aria-label="Inspect this index" data-live-action>
+  <a href="#indexed-sources" data-live-action>Browse sources <span aria-hidden="true">→</span></a>
+  <a href="#recent-activity" data-live-action>Check recent activity <span aria-hidden="true">→</span></a>
+</nav>
+</section>"##,
+    );
 }
 
 fn lane_action(lane: &Coverage, command: &str) -> String {
@@ -813,11 +833,11 @@ fn activity(html: &mut String, history: &history::Summary) {
         "available" => ("Recording on", ""),
         "idle" => (
             "Recording on",
-            "Waiting for the first recorded CLI operation.",
+            "Run a search or index some files to see activity here.",
         ),
         "disabled" => (
             "Recording off",
-            "History is opt-in. Run <code>history enable</code> for this index.",
+            "To track search times and file changes, run <code>history enable</code> for this index.",
         ),
         _ => (
             "History unavailable",
@@ -848,7 +868,7 @@ fn overview_charts(html: &mut String, history: &history::Summary) {
     let window = if history.collection_enabled == Some(false) {
         "Retained history"
     } else {
-        "Recorded CLI activity"
+        "Local history"
     };
     let _ = write!(
         html,
@@ -911,11 +931,7 @@ fn overview_charts(html: &mut String, history: &history::Summary) {
                 ("Updated", counts.updated_sources, "evidence"),
                 ("Removed", counts.removed_sources, "abstained"),
                 ("Failed", counts.failed_sources, "error"),
-                (
-                    "Prior revisions kept",
-                    counts.retained_previous_sources,
-                    "weak",
-                ),
+                ("Revisions kept", counts.retained_previous_sources, "weak"),
             ];
             let scale = changes
                 .iter()

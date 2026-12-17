@@ -1,5 +1,11 @@
 # AnyRAG status
 
+## On main · December 17, 2026
+
+The personal dashboard and shared console now use the same navigation, colors, and source icons. The [walkthrough](README.md#see-what-comes-back) starts with a folder of sample notes. The source build uses Calamine 0.39.0 and serde_json 1.0.157. Existing downloads still contain their original dependencies and interfaces.
+
+## Published packages
+
 | Release | What it provides |
 | --- | --- |
 | [v1.3.1](https://github.com/skigsy/AnyRAG/releases/tag/v1.3.1) | Corrected packaged setup, browser graph decisions and exact citation reopening, and shared MCP collection discovery. |
@@ -19,5 +25,3 @@ The Linux image includes Excel support. Build from source for in-process embeddi
 - [Choose a setup](docs/field-guide.md#decision-tree)
 
 The optional OCR worker is experimental for scanned tables. Reranking is opt-in. The AWS recipes have synthetic and offline checks. Live provider deployments require qualification in the target environment.
-
-The [first search example](README.md#see-what-comes-back) shows how to reopen a passage and what happens after the source changes. The README includes a still illustration for readers who prefer reduced motion. The package versions above are unchanged.

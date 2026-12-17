@@ -17,3 +17,7 @@ Run the documented smoke tests for the changed workload. Measure quality and lat
 ## First search
 
 Keep the README example reproducible with the packaged Linux image. A reader should be able to find the note, reopen the exact passage, and choose a personal, shared, or graph setup. Keep the illustration legible without motion and the instructions usable without images.
+
+## December 17, 2026
+
+Update the affected dependencies and verify the locked versions against OSV. Check personal and shared workflows with synthetic inputs, including narrow screens and keyboard operation. Keep the first search approachable without hiding the commands, access rules, or limits. Verify that the illustrations and links work with motion disabled.

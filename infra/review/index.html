@@ -14,49 +14,64 @@
   <div class="ops-shell">
     <aside class="ops-rail">
       <div class="ops-rail-inner">
-        <div class="ops-brand"><span class="wordmark">Any<span>RAG</span></span><span class="ops-caption">Operator console</span></div>
+        <div class="ops-brand">
+          <svg class="brand-symbol" aria-hidden="true" width="38" height="38" viewBox="0 0 40 40" fill="none" stroke-linejoin="round" stroke-linecap="round">
+            <path d="m2 24 18 10 18-10v5L20 39 2 29Z" fill="#348b81"/>
+            <path d="m2 16 18 10 18-10v5L20 31 2 21Z" fill="#75d3ba"/>
+            <path d="m2 11 18-10 18 10-18 10Z" fill="#fbf2df"/>
+            <path d="m15 14 12-7" stroke="#b6761e" stroke-width="3"/>
+          </svg>
+          <span class="wordmark">Any<span>RAG</span></span>
+          <span class="ops-caption">Operator console</span>
+        </div>
         <nav class="ops-nav" aria-label="Dashboard sections">
-          <button type="button" data-view="overview" aria-current="page"><span class="nav-icon icon-overview" aria-hidden="true"></span>Overview</button>
-          <button type="button" data-view="search"><span class="nav-icon icon-search" aria-hidden="true"></span>Search</button>
-          <button type="button" data-view="coverage"><span class="nav-icon icon-coverage" aria-hidden="true"></span>Coverage</button>
-          <button type="button" data-view="sources"><span class="nav-icon icon-sources" aria-hidden="true"></span>Sources</button>
-          <button type="button" data-view="activity"><span class="nav-icon icon-activity" aria-hidden="true"></span>Activity</button>
-          <button type="button" data-view="graph"><span class="nav-icon icon-graph" aria-hidden="true"></span>Graph review</button>
+          <button type="button" data-view="overview" aria-current="page"><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Overview</button>
+          <button type="button" data-view="search"><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l5 5M18.5 10.5a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg>Search</button>
+          <button type="button" data-view="coverage"><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V12m8 8V4m8 16V8"/></svg>Coverage</button>
+          <button type="button" data-view="sources"><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h6"/></svg>Sources</button>
+          <button type="button" data-view="activity"><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13h5l3-9 4 16 3-9 2 2h3"/></svg>Activity</button>
+          <button type="button" data-view="graph"><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5zm15 6.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5zM4 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5zM6.5 6.5l10 4.5m-10 6.5 10-4.5"/></svg>Graph review</button>
         </nav>
-        <p class="ops-rail-footer"><strong>Shared deployment</strong><span>Signed-in session</span></p>
+        <div class="ops-rail-footer">
+          <svg viewBox="0 0 200 74" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M0 52h72l18-18h25l25-25h37M0 36h59l22-22h25M0 67h115l17-17h35"/>
+            <circle cx="180" cy="9" r="3"/><circle cx="170" cy="50" r="3"/><circle cx="109" cy="14" r="3"/>
+          </svg>
+          Shared deployment
+        </div>
       </div>
     </aside>
     <main id="ops-workspace">
       <header class="ops-header">
-        <div><h1 id="ops-view-title" tabindex="-1">Overview</h1><p class="metadata" id="ops-view-summary">Index health and evidence checks</p></div>
+        <div><h1 id="ops-view-title" tabindex="-1">Overview</h1><p class="metadata" id="ops-view-summary">Check your index and see what needs attention.</p></div>
         <div class="ops-toolbar">
           <label id="ops-collection-label" for="ops-collection">Collection</label>
           <select id="ops-collection" disabled><option value="">Waiting for status</option></select>
-          <button type="button" id="ops-start-search" class="ops-secondary">Search documents</button>
-          <button type="button" id="ops-refresh" class="ops-secondary">Refresh</button>
+          <button type="button" id="ops-start-search"><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l5 5M18.5 10.5a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg>Search documents</button>
+          <button type="button" id="ops-refresh" class="ops-secondary"><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10a9 9 0 1 0-2 8M21 4v6h-6"/></svg>Refresh</button>
         </div>
       </header>
       <p id="ops-connection" class="ops-connection" role="status" data-tone="neutral">Connecting to shared deployment</p>
       <section data-panel="overview" id="ops-overview" aria-labelledby="ops-view-title">
         <dl class="ops-kpis" id="ops-kpis">
-          <div class="ops-kpi"><dt>Indexed sources</dt><dd>—</dd></div>
-          <div class="ops-kpi"><dt>Searchable passages</dt><dd>—</dd></div>
-          <div class="ops-kpi"><dt>Graph pending</dt><dd>—</dd></div>
+          <div class="ops-kpi"><dt><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h6"/></svg>Indexed sources</dt><dd>—</dd></div>
+          <div class="ops-kpi"><dt><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16M4 9h12M4 14h16M4 19h8"/></svg>Searchable passages</dt><dd>—</dd></div>
+          <div class="ops-kpi"><dt><svg class="nav-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5zm15 6.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5zM4 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5zM6.5 6.5l10 4.5m-10 6.5 10-4.5"/></svg>Pending graph jobs</dt><dd>—</dd></div>
         </dl>
         <div class="ops-visuals">
           <section class="panel ops-volume-panel" aria-labelledby="ops-volume-title">
-            <header class="ops-panel-head"><h2 id="ops-volume-title">Corpus footprint</h2><span class="ops-chart-meta">Visible collections</span></header>
+            <header class="ops-panel-head"><h2 id="ops-volume-title">Collections</h2><span class="ops-chart-meta">Select a collection</span></header>
             <div id="ops-volume"></div>
           </section>
           <section class="panel ops-pressure-panel" aria-labelledby="ops-enrichment-title">
-            <header class="ops-panel-head"><h2 id="ops-enrichment-title">Enrichment queues</h2><span id="ops-work-scope" class="ops-chart-meta"></span></header>
+            <header class="ops-panel-head"><h2 id="ops-enrichment-title">Indexing work</h2><span id="ops-work-scope" class="ops-chart-meta"></span></header>
             <div id="ops-enrichment"></div>
           </section>
         </div>
         <div class="ops-monitor">
           <section class="panel ops-watch" aria-labelledby="ops-watchlist-title">
-            <header class="ops-panel-head"><h2 id="ops-watchlist-title">Operator watchlist</h2><span id="ops-watch-count" class="ops-chart-meta"></span></header>
-            <div id="ops-watchlist" class="ops-watchlist" role="group" aria-label="Choose an operator signal"></div>
+            <header class="ops-panel-head"><h2 id="ops-watchlist-title">Watchlist</h2><span id="ops-watch-count" class="ops-chart-meta"></span></header>
+            <div id="ops-watchlist" class="ops-watchlist" role="group" aria-label="Choose an item to inspect"></div>
           </section>
           <section id="ops-highlight" class="panel ops-highlight" aria-labelledby="ops-highlight-title"></section>
         </div>
@@ -69,7 +84,7 @@
       <section data-panel="coverage" aria-labelledby="ops-view-title" hidden>
         <div class="panel ops-ledger">
           <header class="ops-panel-head"><h2>Collection freshness</h2><span class="ops-chart-meta">Last observed state</span></header>
-          <div id="ops-collections"></div>
+          <div id="ops-collections" tabindex="0" role="region" aria-label="Collection status"></div>
         </div>
         <div id="ops-coverage-detail" class="ops-coverage-detail"></div>
       </section>
@@ -82,16 +97,17 @@
             <legend class="sr-only">Relationship lookup</legend>
             <form id="lookup-form" autocomplete="off">
               <label>Starting entity <input name="root" required maxlength="160"></label>
-              <label>Original name, if you selected a canonical entity
+              <label>Original name (if you chose a canonical entity)
                 <input name="rootAlias" maxlength="160"></label>
               <label>Relationship types in order
                 <input name="predicates" required maxlength="292" aria-describedby="lookup-example" spellcheck="false">
+                <span id="lookup-example" class="metadata">Up to three types, e.g. depends_on, requires</span>
               </label>
-              <p id="lookup-example" class="metadata">For example, depends_on, requires. Use up to three types.</p>
-              <label>Intermediate entity names, if known <textarea name="via" maxlength="321" rows="2"
-                          aria-describedby="lookup-via"></textarea></label>
-              <p id="lookup-via" class="metadata">One per line in traversal order. Leave a line blank for an unnamed position.</p>
-              <label>Setting <input name="scope" maxlength="96"></label>
+              <label>Intermediate names (optional) <textarea name="via" maxlength="321" rows="2"
+                          aria-describedby="lookup-via"></textarea>
+                <span id="lookup-via" class="metadata">One per line in order. For an unknown name, leave the line blank.</span>
+              </label>
+              <label>Setting (optional) <input name="scope" maxlength="96"></label>
               <button>Preview lookup</button>
             </form>
             <p id="lookup-status" role="status" aria-live="polite"></p>

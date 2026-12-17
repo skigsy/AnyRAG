@@ -58,11 +58,11 @@ function drawTimingChart(context, { width, height, dataset }, accent, grid) {
   }
   context.stroke();
   const stride = width / Math.max(12, samples.length);
-  const barWidth = stride * 0.58;
+  const barWidth = stride * 0.68;
   const right = width - (stride + barWidth) / 2;
   const fill = context.createLinearGradient(0, height, 0, 0);
-  fill.addColorStop(0, "#564937");
-  fill.addColorStop(1, accent);
+  fill.addColorStop(0, "#36796e");
+  fill.addColorStop(1, "#8fdfc6");
   samples.forEach((sample, index) => {
     const bar = Math.max(2, sample / max * plotHeight);
     const x = right - (samples.length - 1 - index) * stride;

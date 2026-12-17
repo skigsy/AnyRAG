@@ -1,43 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1258" viewBox="0 0 1440 1258" role="img" aria-labelledby="title desc">
-<title id="title">Full Graph RAG pipeline</title>
+<title id="title">How Graph RAG follows a link</title>
 <desc id="desc">Indexing parses sources with anchors, optionally embeds text, and prepares quoted relationship proposals. Publication applies the graph review policy before committing active evidence to SQLite. Edges requiring approval stay pending until approved. A request verifies shared access, retrieves candidates, follows permitted edges, and resolves active source passages. Optional in-process reranking uses authorized candidates. Evidence can be returned directly or used to generate a cited answer. Model calls can send text off-host when hosted. Neptune is an optional opaque projection. pgvector and permission-scoped community reports require integrations.</desc>
 <defs>
-  <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#2b2429"/></pattern>
-  <linearGradient id="band" x2="1" y2="0"><stop stop-color="#2c1d20"/><stop offset="1" stop-color="#12161b"/></linearGradient>
-  <marker id="goldArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#f6c279" stroke-width="1.3"/></marker>
-  <marker id="silverArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#a0b4c3" stroke-width="1.3"/></marker>
+  <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#163536"/></pattern>
+  <linearGradient id="band" x2="1" y2="0"><stop stop-color="#163536"/><stop offset="1" stop-color="#0c2023"/></linearGradient>
+  <marker id="goldArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#f6c982" stroke-width="1.3"/></marker>
+  <marker id="silverArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#78d5bf" stroke-width="1.3"/></marker>
 </defs>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; }
-  .title { font: 62px Georgia, "Times New Roman", serif; fill: #f5f0e8; }
-  .subtitle { font-size: 24px; fill: #c0b4ae; }
-  .label { font-size: 15px; font-weight: 650; letter-spacing: 2px; fill: #f6c279; }
-  .silver { fill: #a0b4c3; }
-  .cardTitle { font-size: 25px; font-weight: 650; fill: #f5f0e8; }
-  .detail { font-size: 19px; fill: #c0b4ae; }
-  .nodeTitle { font-size: 22px; font-weight: 650; fill: #f5f0e8; }
-  .card { fill: #1b171b; stroke: #514446; }
-  .extension { stroke: #667684; stroke-dasharray: 6 5; }
+  .title { font: 62px Georgia, "Times New Roman", serif; fill: #fff4dc; }
+  .subtitle { font-size: 24px; fill: #bcd2cd; }
+  .label { font-size: 15px; font-weight: 650; letter-spacing: 2px; fill: #f6c982; }
+  .silver { fill: #78d5bf; }
+  .cardTitle { font-size: 25px; font-weight: 650; fill: #fff4dc; }
+  .detail { font-size: 19px; fill: #bcd2cd; }
+  .nodeTitle { font-size: 22px; font-weight: 650; fill: #fff4dc; }
+  .card { fill: #10282b; stroke: #36615d; }
+  .extension { stroke: #4d9686; stroke-dasharray: 6 5; }
   .arrow, .optionalArrow, .wire { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .arrow { stroke: #f6c279; marker-end: url(#goldArrow); }
-  .optionalArrow { stroke: #a0b4c3; stroke-dasharray: 5 5; marker-end: url(#silverArrow); }
-  .wire { stroke: #514446; }
+  .arrow { stroke: #f6c982; marker-end: url(#goldArrow); }
+  .optionalArrow { stroke: #78d5bf; stroke-dasharray: 5 5; marker-end: url(#silverArrow); }
+  .wire { stroke: #36615d; }
 </style>
-<rect width="1440" height="1258" fill="#0d0e11"/>
-<rect x="1" y="1" width="1438" height="1256" rx="9" fill="none" stroke="#413438"/>
+<rect width="1440" height="1258" fill="#081116"/>
+<rect x="1" y="1" width="1438" height="1256" rx="9" fill="none" stroke="#214244"/>
 <rect x="52" y="191" width="1336" height="954" fill="url(#grid)"/>
 <text x="56" y="52" class="label"><tspan letter-spacing="0.25">AnyRAG</tspan>  /  03  /  END-TO-END ARCHITECTURE</text>
-<text x="54" y="123" class="title">Full Graph RAG pipeline</text>
+<text x="54" y="123" class="title">How Graph RAG follows a link</text>
 <text x="56" y="164" class="subtitle">From source revisions to evidence for every hop.</text>
 <path d="M56 185H1384" class="wire"/>
 <path d="M1151 92L1208 52L1258 84L1308 43L1358 70L1383 49M1208 52L1308 43M1258 84L1358 70" class="wire"/>
-<path d="M1208 52L1258 84L1308 43L1358 70" fill="none" stroke="#f6c279" stroke-width="1.8"/>
-<circle cx="1151" cy="92" r="4" fill="#a0b4c3"/>
-<circle cx="1208" cy="52" r="4" fill="#f6c279"/>
-<circle cx="1258" cy="84" r="4" fill="#f6c279"/>
-<circle cx="1308" cy="43" r="4" fill="#f6c279"/>
-<circle cx="1358" cy="70" r="4" fill="#f6c279"/>
-<circle cx="1383" cy="49" r="4" fill="#a0b4c3"/>
+<path d="M1208 52L1258 84L1308 43L1358 70" fill="none" stroke="#f6c982" stroke-width="1.8"/>
+<circle cx="1151" cy="92" r="4" fill="#78d5bf"/>
+<circle cx="1208" cy="52" r="4" fill="#f6c982"/>
+<circle cx="1258" cy="84" r="4" fill="#f6c982"/>
+<circle cx="1308" cy="43" r="4" fill="#f6c982"/>
+<circle cx="1358" cy="70" r="4" fill="#f6c982"/>
+<circle cx="1383" cy="49" r="4" fill="#78d5bf"/>
 <text x="56" y="227" class="label">01  /  INDEX THE COLLECTION</text>
 <text x="1384" y="227" text-anchor="end" class="label silver">HOSTED ENRICHMENT CAN SEND TEXT OFF-HOST</text>
 <rect x="56" y="248" width="296" height="140" rx="9" class="card"/>
@@ -64,7 +64,7 @@
 <path d="M696 318H740" class="arrow"/>
 <path d="M1040 318H1084" class="arrow"/>
 <path d="M1236 388V432" class="arrow"/>
-<rect x="56" y="436" width="1328" height="122" rx="10" fill="url(#band)" stroke="#766448"/>
+<rect x="56" y="436" width="1328" height="122" rx="10" fill="url(#band)" stroke="#4d9686"/>
 <text x="78" y="464" class="label">AUTHORITATIVE  /  SQLITE</text>
 <text x="78" y="503" class="cardTitle">Active passages, vectors, and graph</text>
 <text x="78" y="533" class="detail">FTS5 for keywords · vectors scored in the app</text>
@@ -131,7 +131,7 @@
 <path d="M696 910H738" class="optionalArrow"/>
 <path d="M1040 910H1084" class="optionalArrow"/>
 <path d="M204 968V998H1236V972" class="arrow"/>
-<rect x="500" y="986" width="440" height="24" fill="#0d0e11"/>
+<rect x="500" y="986" width="440" height="24" fill="#081116"/>
 <text x="720" y="1004" text-anchor="middle" class="label">RETURN EVIDENCE DIRECTLY</text>
 <text x="56" y="1055" class="label">03  /  TRACE A SYNTHETIC RESULT</text>
 <rect x="56" y="1080" width="280" height="58" rx="9" class="card"/>

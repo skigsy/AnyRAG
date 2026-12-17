@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="330" height="68" viewBox="0 0 330 68">
+  <title>Try it with your files</title>
+  <defs><linearGradient id="gold" x2="1" y2=".4"><stop stop-color="#ffe1a8"/><stop offset="1" stop-color="#edb866"/></linearGradient></defs>
+  <rect x="1" y="1" width="328" height="66" rx="33" fill="url(#gold)" stroke="#b7803d" stroke-width="2"/>
+  <text x="40" y="42" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="23" fill="#0a2020">Try it with your files</text>
+  <path d="M265 34h24m-10-10 10 10-10 10" fill="none" stroke="#0a2020" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

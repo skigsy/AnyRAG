@@ -1,89 +1,80 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1400" height="430" viewBox="0 0 1400 430" role="img" aria-labelledby="title desc">
   <title id="title">AnyRAG</title>
-  <desc id="desc">A highlighted passage on a stack of indigo documents connects to citation number one.</desc>
+  <desc id="desc">A highlighted passage on a stack of documents connects to citation number one.</desc>
   <defs>
+    <linearGradient id="gold" x1="0" y1=".38" x2="1" y2=".6">
+      <stop stop-color="#f5cc8b"/><stop offset=".28" stop-color="#ffe7af"/><stop offset=".6" stop-color="#efbd70"/><stop offset=".87" stop-color="#ffe8b6"/><stop offset="1" stop-color="#e4a95e"/>
+    </linearGradient>
     <linearGradient id="ink" x2="1" y2=".4">
-      <stop stop-color="#120e22"/><stop offset=".53" stop-color="#211431"/><stop offset="1" stop-color="#19122e"/>
+      <stop stop-color="#081116"/><stop offset=".53" stop-color="#0a191c"/><stop offset="1" stop-color="#061117"/>
     </linearGradient>
     <radialGradient id="haze">
-      <stop stop-color="#9256ff" stop-opacity=".56"/><stop offset="1" stop-color="#5f25cd" stop-opacity="0"/>
+      <stop stop-color="#12685d" stop-opacity=".56"/><stop offset="1" stop-color="#13514a" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="paper" x2=".85" y2=".85">
-      <stop stop-color="#ffffff"/><stop offset=".6" stop-color="#fff3e0"/><stop offset="1" stop-color="#ffc7a2"/>
+      <stop stop-color="#fffbed"/><stop offset=".6" stop-color="#fdf3d5"/><stop offset="1" stop-color="#edcf95"/>
     </linearGradient>
     <linearGradient id="glass" x2=".82" y2="1">
-      <stop stop-color="#493d9e"/><stop offset=".48" stop-color="#9878ff"/><stop offset="1" stop-color="#4531a2"/>
+      <stop stop-color="#145552"/><stop offset=".48" stop-color="#46ab97"/><stop offset="1" stop-color="#105652"/>
     </linearGradient>
     <linearGradient id="edge">
-      <stop stop-color="#ecb4ff"/><stop offset=".46" stop-color="#7650dc"/><stop offset=".57" stop-color="#ffab93"/><stop offset="1" stop-color="#774fe9"/>
+      <stop stop-color="#fae3a4"/><stop offset=".46" stop-color="#268470"/><stop offset=".57" stop-color="#ffcd75"/><stop offset="1" stop-color="#478c78"/>
     </linearGradient>
     <linearGradient id="coral" x2="1" y2=".7">
-      <stop stop-color="#ffba7b"/><stop offset="1" stop-color="#ff6d66"/>
+      <stop stop-color="#ffe598"/><stop offset="1" stop-color="#edaf55"/>
     </linearGradient>
     <pattern id="dots" width="23" height="23" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1.1" fill="#e6c3ff" opacity=".26"/>
+      <circle cx="2" cy="2" r="1.1" fill="#7eb6ac" opacity=".19"/>
     </pattern>
     <g id="leaf">
-      <rect width="180" height="230" rx="11" fill="url(#glass)" stroke="#cab5ff" stroke-width="2"/>
-      <path d="M18 34h87m-87 24h142M18 76h122M18 94h138M18 112h94M18 154h142M18 172h102M18 190h137" fill="none" stroke="#e4d5ff" stroke-width="5" opacity=".52"/>
+      <rect width="180" height="230" rx="11" fill="url(#glass)" stroke="#93e4cb" stroke-width="2"/>
+      <path d="M18 34h87m-87 24h142M18 76h122M18 94h138M18 112h94M18 154h142M18 172h102M18 190h137" fill="none" stroke="#b2f9e3" stroke-width="5" opacity=".52"/>
     </g>
     <g id="lower">
       <rect y="7" x="-7" width="180" height="230" rx="11" fill="url(#edge)"/>
       <use xlink:href="#leaf"/>
     </g>
-    <path id="a" fill-rule="evenodd" d="M0 120 46 0h32l46 120H93l-9-26H39l-9 26Zm47-50h29L62 28Z"/>
+
   </defs>
-  <rect width="1400" height="430" fill="url(#ink)"/>
-  <ellipse cx="1040" cy="218" rx="490" ry="375" fill="url(#haze)"/>
-  <path d="M700 0H1400V430H700Z" fill="url(#dots)"/>
-  <g fill="none" stroke="#cdaaff" opacity=".17">
-    <path d="M490 440 C830 344 683 84 927 -20"/>
-    <path d="M511 440 C839 341 695 92 946 -20"/>
-    <path d="M532 440 C848 338 707 100 965 -20"/>
-    <path d="M553 440 C857 335 719 108 984 -20"/>
-    <path d="M574 440 C866 332 731 116 1003 -20"/>
-    <path d="M595 440 C875 329 743 124 1022 -20"/>
-    <path d="M616 440 C884 326 755 132 1041 -20"/>
-    <path d="M637 440 C893 323 767 140 1060 -20"/>
-    <path d="M658 440 C902 320 779 148 1079 -20"/>
-    <path d="M679 440 C911 317 791 156 1098 -20"/>
-    <path d="M700 440 C920 314 803 164 1117 -20"/>
-    <path d="M721 440 C929 311 815 172 1136 -20"/>
-    <path d="M742 440 C938 308 827 180 1155 -20"/>
-    <path d="M763 440 C947 305 839 188 1174 -20"/>
-    <path d="M784 440 C956 302 851 196 1193 -20"/>
-    <path d="M805 440 C965 299 863 204 1212 -20"/>
-  </g>
-  <g transform="translate(88 145) scale(.96)" fill="#fff4e3">
-    <use xlink:href="#a"/>
-    <path d="M132 120V31h26v12q11-15 31-15 33 0 33 37v55h-27V70q0-19-16-19-20 0-20 23v46Z"/>
-    <path d="M229 31h30l21 58 20-58h29l-38 97q-10 30-37 30h-15v-23h12q14 0 16-15Z"/>
-    <g fill="url(#coral)">
-      <path fill-rule="evenodd" d="M342 120V0h54q46 0 46 40 0 27-25 36l30 44h-33l-25-40h-18v40Zm29-64h24q18 0 18-16t-18-16h-24Z"/>
-      <use xlink:href="#a" x="451"/>
-      <path d="M692 24 673 42Q662 25 641 25c-47 0-47 72 0 72q15 0 25-7V75h-29V53h56v50q-22 20-53 20C555 123 555-3 641-3q34 0 51 27Z"/>
+  <rect width="100%" height="100%" fill="url(#ink)"/>
+  <ellipse cx="995" cy="220" rx="665" ry="401" fill="url(#haze)"/>
+  <rect width="100%" height="100%" fill="url(#dots)"/>
+  <g transform="translate(0 0)" fill="none" stroke-linejoin="round" stroke-width="2">
+    <g stroke="#65c5af" opacity=".44">
+      <path d="M0 68h178l32 32h180l32-32h183l40 40h126l64 64h118"/>
+      <path d="M0 46h188l32 32h156l32-32h248l40 40h90l64 64h136" opacity=".56"/>
+      <path d="M0 367h102l44-44h210l24 24h264l92-92h231"/>
+      <path d="M0 390h114l44-44h184l25 25h291l92-92h217" opacity=".48"/>
+      <circle cx="390" cy="100" r="6" fill="#081116"/>
+      <circle cx="736" cy="255" r="6" fill="#081116"/>
+    </g>
+    <g stroke="#deaa66" opacity=".58">
+      <path d="M1130 269h75l42 42h180M1130 300h71l36 36h190M1100 341h80l40 40h210"/>
+      <path d="M0 212h75m597 0h237"/>
+      <circle cx="75" cy="212" r="6" fill="#eab367"/><circle cx="672" cy="212" r="6" fill="#eab367"/>
     </g>
   </g>
-  <g transform="translate(818 0)">
-    <ellipse cx="209" cy="314" rx="194" ry="51" fill="#0e0922" opacity=".48"/>
+  <text x="110" y="256" textLength="531" lengthAdjust="spacingAndGlyphs" font-family="Georgia,'Times New Roman',serif" font-size="158" letter-spacing="-7" fill="url(#gold)"><tspan font-style="italic">Any</tspan><tspan dx="6">RAG</tspan></text>
+  <g transform="translate(790 0)">
+    <ellipse cx="209" cy="314" rx="194" ry="51" fill="#041517" opacity=".48"/>
     <use xlink:href="#lower" transform="matrix(1 -.445 1 .445 0 266)"/>
     <g class="second"><use xlink:href="#lower" transform="matrix(1 -.445 1 .445 0 202)"/></g>
     <g class="sheet">
       <g transform="matrix(1 -.445 1 .445 0 137)">
         <rect x="-5" y="5" width="180" height="230" rx="11" fill="url(#edge)"/>
-        <rect width="180" height="230" rx="11" fill="url(#paper)" stroke="#fff4f2" stroke-width="2"/>
-        <path d="M22 31h74" stroke="#482c64" stroke-width="10"/>
-        <path d="M22 60h137M22 76h113M22 92h130M22 144h136M22 160h92M22 187h129M22 203h86" fill="none" stroke="#9781ab" stroke-width="5"/>
+        <rect width="180" height="230" rx="11" fill="url(#paper)" stroke="#fff1ca" stroke-width="2"/>
+        <path d="M22 31h74" stroke="#103334" stroke-width="10"/>
+        <path d="M22 60h137M22 76h113M22 92h130M22 144h136M22 160h92M22 187h129M22 203h86" fill="none" stroke="#738b78" stroke-width="5"/>
         <g transform="translate(17 106)">
-          <rect class="marker" width="146" height="22" rx="3" fill="#ff795a"/>
-          <path d="M5 11h126" stroke="#492144" stroke-width="5"/>
+          <rect class="marker" width="146" height="22" rx="3" fill="#ffb42d"/>
+          <path d="M5 11h126" stroke="#503622" stroke-width="5"/>
         </g>
       </g>
     </g>
-    <path class="thread" d="M276 118 358 82Q368 77 382 77H441" stroke="#ffa07c" stroke-width="3" stroke-dasharray="180 180" fill="none"/>
+    <path class="thread" d="M276 118 358 82Q368 77 382 77H441" stroke="#ffca75" stroke-width="3" stroke-dasharray="180 180" fill="none"/>
     <g class="citation">
       <rect x="413" y="47" width="82" height="61" rx="12" fill="url(#coral)"/>
-      <path fill="none" stroke="#25162f" stroke-width="4" d="M441 61h-8v33h8m26-33h8v33h-8m-20-22 8-6v22m-8 0h16"/>
+      <path fill="none" stroke="#0c2826" stroke-width="4" d="M441 61h-8v33h8m26-33h8v33h-8m-20-22 8-6v22m-8 0h16"/>
     </g>
   </g>
 </svg>

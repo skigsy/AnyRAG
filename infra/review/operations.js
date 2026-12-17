@@ -1,14 +1,14 @@
 const names = {
-  overview: ["Overview", "Index health and evidence checks"],
-  search: ["Search", "Find and reopen passages in collections you can read"],
-  coverage: ["Coverage", "Observe extraction and indexing by collection"],
-  sources: ["Sources", "Reopen a current citation with your signed-in access"],
-  activity: ["Activity", "Follow a request from retrieval to evidence"],
-  graph: ["Graph review", "Inspect directed links and the revisions that support them"],
+  overview: ["Overview", "Check your index and see what needs attention."],
+  search: ["Search", "Look across every collection you can read."],
+  coverage: ["Coverage", "See how far each collection has progressed."],
+  sources: ["Sources", "Check a saved citation against the latest index."],
+  activity: ["Activity", "Trace a question or follow a chain of relationships."],
+  graph: ["Graph review", "Check each proposed link against the source."],
 };
 
 const laneCounts = [
-  ["Ready", "ready", "gold"], ["Leased", "leased", "cool"],
+  ["Ready", "ready", "green"], ["Leased", "leased", "cool"],
   ["Deferred", "deferred", "warm"], ["Quarantined", "quarantined", "alert"],
 ];
 
@@ -73,7 +73,9 @@ function meters(rows) {
       bar.max = max;
       bar.value = value;
       bar.setAttribute("aria-label", name);
-      line.append(bar);
+      const track = element("dd", undefined, "meter-track");
+      track.append(bar);
+      line.append(track);
     }
     list.append(line);
   }
@@ -251,11 +253,11 @@ function queueRing(label, lane) {
   card.append(title, plot);
   if (total > 0) {
     const breakdown = queueSeries.slice(0, -1)
-      .filter(([key]) => plottedCount(lane[key]) !== null)
+      .filter(([key]) => plottedCount(lane[key]) > 0)
       .map(([key, name]) => metric(lane[key]) + " " + name.toLowerCase());
     const residual = total - queueSeries.slice(0, -1).reduce((sum, [key]) => sum + (plottedCount(lane[key]) ?? 0), 0);
     if (residual > 0) breakdown.push(metric(residual) + " other pending");
-    card.append(element("p", breakdown.join(" · "), "ops-ring-detail"));
+    if (breakdown.length) card.append(element("p", breakdown.join(" · "), "ops-ring-detail"));
   }
   drawQueue(canvas, lane, total);
   return card;
@@ -347,24 +349,26 @@ export function mountOperations({ request, openReview, clearReviewedEvidence, di
     button.dataset.watch = key;
     const title = element("span", label, "ops-watch-title");
     const state = element("strong", undefined, "ops-watch-value");
-    const detail = element("small");
-    button.append(title, state, detail);
+    button.append(title, state);
     button.addEventListener("click", () => {
       active = key;
       renderWatch();
     });
     watch.append(button);
-    return { key, label, action, open, button, state, detail };
+    return { key, label, action, open, button, state };
   });
 
   function freshness(item) {
     if (!item) return { title: "No collection selected", detail: "Collection status appears when available to your session.", tone: "neutral" };
-    const [graph, graphTone] = laneState(item.graph);
-    const [vector, vectorTone] = laneState(item.vector);
+    const [, graphTone] = laneState(item.graph);
+    const [, vectorTone] = laneState(item.vector);
     const inventoryPending = snapshot?.sync?.inventory_reconciled === false;
     const busy = graphTone === "warn" || vectorTone === "warn" || inventoryPending;
-    const inventory = inventoryPending ? " · Shared sync incomplete" : "";
-    return { title: busy ? "Work pending" : "Observed", detail: item.name + " · Graph extraction " + graph + " · Vector " + vector + inventory, tone: busy ? "warn" : "good" };
+    const detail = inventoryPending
+      ? "Shared sync is incomplete. Check coverage before relying on the latest changes."
+      : busy ? "Open coverage to see which jobs are waiting, assigned, or delayed."
+        : "Open coverage for a breakdown of indexing work by collection.";
+    return { title: busy ? "Work pending" : "Observed", detail, tone: busy ? "warn" : "good" };
   }
 
   function renderWatch() {
@@ -373,7 +377,7 @@ export function mountOperations({ request, openReview, clearReviewedEvidence, di
     const signals = {
       freshness: freshness(item),
       trace: results.trace,
-      review: { title: review, detail: item?.review ? "Current evidence and review scope." : "Open the signed review workspace to check your grant.", tone: reviewTone },
+      review: { title: review, detail: item?.review ? "Check the supporting passage before accepting a proposed relationship." : "Open Graph review to check your access.", tone: reviewTone },
       access: results.access,
     };
     let alerts = 0;
@@ -383,7 +387,6 @@ export function mountOperations({ request, openReview, clearReviewedEvidence, di
       record.button.setAttribute("aria-pressed", String(record.key === active));
       record.button.dataset.tone = signal.tone;
       record.state.textContent = signal.title;
-      record.detail.textContent = signal.detail;
     }
     byId("ops-watch-count").textContent = alerts > 0 ? alerts + (alerts === 1 ? " needs attention" : " need attention") : "";
     const chosen = records.find(record => record.key === active);
@@ -397,8 +400,8 @@ export function mountOperations({ request, openReview, clearReviewedEvidence, di
     if (active === "freshness" && item) {
       body.append(ledger([
         ["Collection", item.name],
-        ["Graph pending", metric(item.graph?.pending)],
-        ["Vector pending", metric(item.vector?.pending)],
+        ["Graph jobs", laneState(item.graph)[0]],
+        ["Vector jobs", laneState(item.vector)[0]],
       ]));
     }
     if (active === "review" && item?.review?.status === "current") {
@@ -447,6 +450,7 @@ export function mountOperations({ request, openReview, clearReviewedEvidence, di
       line.insertCell().append(chip(row.passages > 0 ? "Indexed" : row.passages === 0 ? "Empty" : "Unknown", "neutral"));
       line.insertCell().append(chip(...laneState(row.vector)));
       line.insertCell().append(chip(...laneState(row.graph)));
+      for (const cell of line.cells) cell.dataset.label = head.cells[cell.cellIndex].textContent;
     }
     list.replaceChildren(table);
     coverage.replaceChildren(lanePanel("Graph extraction", item.graph), lanePanel("Vector indexing", item.vector));
@@ -552,7 +556,7 @@ export function mountOperations({ request, openReview, clearReviewedEvidence, di
       updateOptions(next.collections);
       if (!sameData) choose(nextCollection?.name ?? next.collections[0]?.name ?? "", false);
       setConnection(next.maintenance ? "Maintenance · evidence reads paused" :
-        "Connected · observed " + utc(next.observed_at_unix), next.maintenance ? "warn" : "good");
+        "Connected · checked " + utc(next.observed_at_unix), next.maintenance ? "warn" : "good");
     } catch (error) {
       if (requestGeneration !== generation) return;
       if (error.status === 401) {
