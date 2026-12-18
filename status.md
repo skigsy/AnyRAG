@@ -1,13 +1,16 @@
 # AnyRAG status
 
-## Local model setup and source previews · December 17, 2026
+## Document browsing and dependable answers · December 18, 2026
 
-The [Windows app](docs/setup.md#install-the-windows-zip) reads searchable PDFs, DOCX and XLSX alongside text and Markdown. Searches are temporary by default. Saved folders keep their own index and five recent searches locally. Open a saved folder to check for edits and monitor changes. [Search all saved folders](docs/setup.md#search-across-folders) combines matches with file type filters and highlights. [Local chat](docs/setup.md#local-chat-on-windows) offers a verified model download or a connection to an existing server. [Source previews](docs/setup.md#read-the-source) show the selected passage beside search results and chat. The command line and shared service keep their own indexes.
+The [Windows app](docs/setup.md#install-the-windows-zip) reads searchable PDFs, DOCX and XLSX alongside text and Markdown. Drag a folder onto the window or choose one. Searches are temporary by default. Saved folders keep their own index and five recent searches locally. Open a saved folder to check for edits and monitor changes. [Search all saved folders](docs/setup.md#search-across-folders) combines matches with file type filters and highlights. [Browse](docs/setup.md#browse-documents) shows each indexed document as a card with a PDF first page or opening text, a name filter and an instant preview. [Local chat](docs/setup.md#local-chat-on-windows) offers a verified model download or a connection to an existing server. Follow-ups keep earlier answers and their sources in view. Answers can combine several files, and incomplete or unsupported replies are retried, quoted or declined. [Source previews](docs/setup.md#read-the-source) show the selected passage beside search results and chat. The command line and shared service keep their own indexes.
+
+PDFs that place each line with a text move now keep their line breaks, so the last word of a line no longer joins the next. A saved folder picks this up when a PDF changes, or after you forget the folder and read it again.
 
 ## Published packages
 
 | Release | What it provides |
 | --- | --- |
+| [v1.8.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.0) | Windows document browsing with drag-and-drop, PDF thumbnails and instant previews. Follow-up chat that combines files, repairs incomplete replies and says when files don't answer. Correct PDF line breaks. |
 | [v1.7.1](https://github.com/skigsy/AnyRAG/releases/tag/v1.7.1) | Windows hardware detection, optional model download, local startup and a side-by-side reader with PDF page navigation. |
 | [v1.7.0](https://github.com/skigsy/AnyRAG/tree/v1.7.0) | Source candidate only. Use v1.7.1 for the Windows PDF shutdown fix. |
 | [v1.6.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.6.0) | Combined library search, highlighted matches, file type filters and optional local chat with citations on Windows. |

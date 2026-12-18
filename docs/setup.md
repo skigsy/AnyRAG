@@ -25,11 +25,11 @@ Replace the sample question with one about your files. Copy the `chunk_id` and `
 
 ### Search a private team collection
 
-Use the v1.7.1 Linux image or a source build with `shared`. A private deployment needs an identity issuer, HTTPS, and an administrator to configure a source folder and collection grants. The administrator runs `service-doctor`, starts the service and waits for the first sync. The reader asks the question at `POST /v1/query` and reopens the result at `GET /v1/evidence/{chunk_id}` under the same signed identity. The [dashboard Search view](../infra/review/README.md#search-authorized-documents) and [signed MCP search](../crates/rust-rag/README.md#guided-relationships-on-a-shared-service) use the same grants and evidence. [Private service runbook](../infra/private-vm.md#prepare-trusted-inputs) · [Try it with a synthetic identity](../infra/private-vm.md#synthetic-identity-and-tls-on-a-disposable-vm)
+Use the v1.8.0 Linux image or a source build with `shared`. A private deployment needs an identity issuer, HTTPS, and an administrator to configure a source folder and collection grants. The administrator runs `service-doctor`, starts the service and waits for the first sync. The reader asks the question at `POST /v1/query` and reopens the result at `GET /v1/evidence/{chunk_id}` under the same signed identity. The [dashboard Search view](../infra/review/README.md#search-authorized-documents) and [signed MCP search](../crates/rust-rag/README.md#guided-relationships-on-a-shared-service) use the same grants and evidence. [Private service runbook](../infra/private-vm.md#prepare-trusted-inputs) · [Try it with a synthetic identity](../infra/private-vm.md#synthetic-identity-and-tls-on-a-disposable-vm)
 
 ### Confirm a relationship across files
 
-Start with the v1.7.1 Linux image and [walk through Graph RAG with declared links](../infra/private-vm.md#try-graph-rag-with-declared-links). The walkthrough uses two Markdown files, a signed reviewer and two readers. It works without a model server. A guided lookup previews the start entity, ordered relations and applicable setting. The reader confirms the interpretation and reopens the evidence for each hop. Add [model extraction](../infra/private-vm.md#enable-company-graph-rag) when links need to come from prose. [Dashboard](../infra/review/README.md#confirm-a-read-only-lookup) · [Shared MCP](../crates/rust-rag/README.md#guided-relationships-on-a-shared-service) · [Upgrade or roll back](../infra/private-vm.md#upgrade-or-roll-back-the-service)
+Start with the v1.8.0 Linux image and [walk through Graph RAG with declared links](../infra/private-vm.md#try-graph-rag-with-declared-links). The walkthrough uses two Markdown files, a signed reviewer and two readers. It works without a model server. A guided lookup previews the start entity, ordered relations and applicable setting. The reader confirms the interpretation and reopens the evidence for each hop. Add [model extraction](../infra/private-vm.md#enable-company-graph-rag) when links need to come from prose. [Dashboard](../infra/review/README.md#confirm-a-read-only-lookup) · [Shared MCP](../crates/rust-rag/README.md#guided-relationships-on-a-shared-service) · [Upgrade or roll back](../infra/private-vm.md#upgrade-or-roll-back-the-service)
 
 ### List the sources a reader can access
 
@@ -66,10 +66,10 @@ Choose the features you need. Re-run install with the same options and `--force`
 
 ## Install the Windows ZIP
 
-[Download the Windows x64 ZIP](https://github.com/skigsy/AnyRAG/releases/download/v1.7.1/rust-rag-1.7.1-windows-x64.zip) from the [v1.7.1 release](https://github.com/skigsy/AnyRAG/releases/tag/v1.7.1). Use a Windows desktop with .NET Framework 4.8. [Verify the package](evidence.md#verify-package-provenance), choose **Extract All** and keep the extracted files together. Open **AnyRAG.exe**.
+[Download the Windows x64 ZIP](https://github.com/skigsy/AnyRAG/releases/download/v1.8.0/rust-rag-1.8.0-windows-x64.zip) from the [v1.8.0 release](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.0). Use a Windows desktop with .NET Framework 4.8. [Verify the package](evidence.md#verify-package-provenance), choose **Extract All** and keep the extracted files together. Open **AnyRAG.exe**.
 
 - **Try sample notes** fills in `refund deposit`. Press Enter, then open the venue result to check the May 12 deadline.
-- **Browse** opens a local folder picker. You can also paste a path. Start with a small folder you trust. AnyRAG reads its subfolders too.
+- Drag a folder onto the window, click **Choose folder…** or paste a path. Start with a small folder you trust. AnyRAG reads its subfolders too. Drop one folder at a time. A dropped file is declined with a note to drop its folder instead.
 - For a one-time search, leave **Save to my library** unchecked. Click **Read this folder**, enter a few words, then open a result. Choose **Refresh** after editing a file.
 - AnyRAG reads text and Markdown, PDFs with selectable text, the main body and tables of .docx files, and literal cells in .xlsx workbooks. Look for the page, paragraph or worksheet cell beside the filename. Expand **Review skipped files** to see the first 20 issues. Image-only scans need OCR. Password-protected documents, older Office formats and formula results are outside this workflow.
 
@@ -86,6 +86,14 @@ The app runs the Rust engine on your PC. Temporary copies in `%LOCALAPPDATA%\Any
 Select **Search all saved folders** on Home. AnyRAG checks each saved folder and reports how many were available. It skips offline, unreadable or busy folders. Choose **Refresh** after edits or reconnecting a drive. Only the individual folder view watches for changes automatically.
 
 The file type menu works in either view. Filtering happens before the result limit. Search returns up to 12 passages per folder and 30 overall, favoring matches for more of your words, then alternating between equally ranked folders. Hover over a match for its path. Click to open the indexed passage. If a newer scan has retired it, refresh and search again. Combined searches stay out of recent history.
+
+### Browse documents
+
+Choose **Browse** beside the folder name, or **Browse** on a saved folder on Home. Each readable document appears as a card with its type, page or passage count and opening text. Searchable PDFs show a rendered first page when Windows can draw it. Subfolders get their own headings after the folder’s own files. **Show more** loads the next 48.
+
+Type part of a file name to filter as you type, or use the file type menu. Hover over a card for a larger preview of its first page or opening passage. Click it to open the reader at the start of the document. **Back to the start** returns there after you page through. In **Search all saved folders**, Browse shows up to 12 documents from each available folder. **Open folder** switches to that folder’s full shelf. **Search** returns to the search box.
+
+Cards come from the index, so they match what search and chat can cite. Refresh after edits. Files that were skipped during reading do not appear.
 
 ### Read the source
 
@@ -108,10 +116,10 @@ The app chooses the Vulkan runtime for detected NVIDIA, Radeon RX and Intel Arc 
 
 **Already have a server?** Choose **Local chat** → **Use an existing server**. In LM Studio, load a downloaded chat model and start the [local server](https://lmstudio.ai/docs/developer/core/server) in Developer on port 1234. Keep network sharing off. Alternatively run llama.cpp on port 8080 bound to `127.0.0.1`. Choose the server, click **Find models** and select a chat model. You control when that server stops.
 
-**What the server sees.** Find models requests the [model list](https://lmstudio.ai/docs/developer/openai-compat). Ask sends the current question, at most two earlier questions and up to five matching excerpts of 1,400 characters each. AnyRAG omits file metadata, but text can contain private details. The app starts its own server on a temporary loopback port with a per-session key. Manual connections use fixed loopback ports without authentication. Both paths disable proxies and redirects for chat. Use a trusted server. Other servers may log or forward what they receive, and Windows process monitoring can capture search terms.
+**What the server sees.** Find models requests the [model list](https://lmstudio.ai/docs/developer/openai-compat). Ask sends the current question, up to two earlier questions with their answers, and up to eight matching excerpts of up to 1,200 characters each. Each excerpt is labeled with a document letter, its file type and its page, paragraph or cell. File names and folder paths stay on this PC, but text can contain private details. If a reply is incomplete, Ask sends the same messages once more with that reply and a request to finish it. The app starts its own server on a temporary loopback port with a per-session key. Manual connections use fixed loopback ports without authentication. Both paths disable proxies and redirects for chat. Use a trusted server. Other servers may log or forward what they receive, and Windows process monitoring can capture search terms.
 
 
-**What the citation means.** The app checks that source numbers exist and reopens the saved revision. It cannot check whether a model’s claim follows from that text. If you see no answer, try a specific name or phrase and use **Search**. Check the server, selected model and port if discovery fails. These controls belong to the Windows app. The Linux image and shared service have separate setup steps.
+**How answers are checked.** For a follow-up, AnyRAG searches with both the new and previous question and keeps the passages the last answer cited. No file supplies more than two excerpts until other files have had a turn. The app checks that every source number exists and reopens the saved revision. A reply that only names a source gets one more request. If it still states no facts, the card quotes the closest sentence from the cited passage and says so. When the model reports that the excerpts don’t answer the question, the card says so and offers the three closest passages. A reply with an invented source number is rejected. The app cannot check whether a claim follows from its sources, so open the citation before relying on it. If you see no answer, try a specific name or phrase and use **Search**. Check the server, selected model and port if discovery fails. These controls belong to the Windows app. The Linux image and shared service have separate setup steps.
 
 ### Verify the ZIP and use the command line
 
@@ -121,7 +129,7 @@ Put the standalone Windows x64 ZIP and its release checksum manifest in the same
 
 ~~~powershell
 & {
-  $archive = 'rust-rag-1.7.1-windows-x64.zip'
+  $archive = 'rust-rag-1.8.0-windows-x64.zip'
   $expected = @(Get-Content -LiteralPath 'SHA256SUMS.txt' -ErrorAction Stop |
     Where-Object { $_ -match ('^[a-fA-F0-9]{64}  ' + [regex]::Escape($archive) + '$') } |
     ForEach-Object { ($_ -split '  ', 2)[0] })
@@ -144,7 +152,7 @@ The ZIP supplies `rust-rag.exe`, bundles SQLite, and supports explicit Obsidian 
 
 ## Try personal search in the Linux image
 
-On a Linux amd64 machine with Docker, [verify and load the v1.7.1 image](../infra/private-vm.md#load-a-reviewed-release-archive). In the same shell, as a regular user with Docker access, create a private workspace and run an offline search:
+On a Linux amd64 machine with Docker, [verify and load the v1.8.0 image](../infra/private-vm.md#load-a-reviewed-release-archive). In the same shell, as a regular user with Docker access, create a private workspace and run an offline search:
 
 ~~~sh
 work=$(mktemp -d) || exit 1
@@ -498,7 +506,7 @@ Inspect `candidate_selection` for the configured depth, fetched count, returned 
 
 For team use, choose a trusted OIDC issuer and enforce grants with the [shared profile](../infra/shared.profile.example.json) and [private VM runbook](../infra/private-vm.md). For company Graph RAG, use `rust-rag plan company --json` to start with the portable shared service and select a target. The [deployment recipes](../infra/README.md#deployment-targets) describe host and provider requirements. The [reference](rag-reference.md) explains adapters you can integrate, including pgvector and rerankers.
 
-Use the v1.7.1 portable Linux image or a source build with `shared` to enable a collection publication policy. A team can publish routine catalog links automatically and send prose, conflicts, or high-impact links to review. Reviewers use their own signed tokens and need read and review grants for the collection. [Company publication and review](../infra/private-vm.md#review-shared-graph-relationships) · [Operator rehearsal](rehearsal.md)
+Use the v1.8.0 portable Linux image or a source build with `shared` to enable a collection publication policy. A team can publish routine catalog links automatically and send prose, conflicts, or high-impact links to review. Reviewers use their own signed tokens and need read and review grants for the collection. [Company publication and review](../infra/private-vm.md#review-shared-graph-relationships) · [Operator rehearsal](rehearsal.md)
 
 ### Rehearse private Graph RAG with synthetic sources
 
@@ -603,7 +611,7 @@ Query results are candidate context, including weak matches. Verify the cited te
 Build the minimal x64 archive with [the release builder](../scripts/build_native_release.py) from a reviewed commit. Choose a short output path outside sync folders. The builder creates two MSVC build trees under the output parent, and deep paths can prevent the bundled SQLite object from being written. Keep the ZIP, SHA-256 manifest, SBOM, and provenance together. For the clean client check, copy the ZIP and [test script](../scripts/test_native_windows.ps1) to the guest. Use a standard account with a Unicode profile path containing spaces and a locally redirected Documents folder. Disconnect networking before running.
 
 ~~~powershell
-powershell.exe -NoProfile -File .\test_native_windows.ps1 -Archive .\rust-rag-1.7.1-windows-x64.zip -ExpectedSha256 <recorded-ZIP-SHA256>
+powershell.exe -NoProfile -File .\test_native_windows.ps1 -Archive .\rust-rag-1.8.0-windows-x64.zip -ExpectedSha256 <recorded-ZIP-SHA256>
 ~~~
 
 Record Defender and SmartScreen observations for the exact distribution bytes. The isolated Windows container test and host walkthrough are separate from this guest check.

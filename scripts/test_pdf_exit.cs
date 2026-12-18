@@ -40,6 +40,17 @@ internal static class PdfExitTest
                     if (Control<Image>("Pdf").Source == null) throw new Exception("Original PDF did not render.");
                     await Press(Control<Button>("Back"));
                 }
+                // Thumbnails render separately from the reader. Exit right after both.
+                var search = (FirstSearch)window.DataContext;
+                for (int attempt = 0; attempt < 3; attempt++) {
+                    await Press(Control<Button>("SearchMode"));
+                    await Press(Control<Button>("BrowseMode"));
+                    var deadline = DateTime.UtcNow.AddSeconds(30);
+                    while (search.ThumbnailCount < 1) {
+                        if (DateTime.UtcNow >= deadline) throw new Exception("PDF thumbnail did not render.");
+                        await Task.Delay(25);
+                    }
+                }
                 result = 0;
             } catch (Exception error) { Console.Error.WriteLine(error.Message); }
             finally { window.Close(); app.Shutdown(); }

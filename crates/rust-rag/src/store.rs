@@ -2202,6 +2202,97 @@ pub(crate) fn preview(
     Ok(json!({"evidence":evidence, "items":items, "section":page, "sections":pages, "cited":cited}))
 }
 
+/// List active documents in path order, each with its first passage, one page at a time.
+/// Type and name filters apply before paging, so a rarer file type is never hidden.
+pub(crate) fn documents(
+    db: &mut Connection,
+    extension: Option<&str>,
+    name: Option<&str>,
+    limit: usize,
+    offset: usize,
+) -> Result<Value> {
+    ensure!((1..=500).contains(&limit), "Use a limit from 1 to 500.");
+    let needle = name
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_lowercase);
+    ensure!(
+        needle
+            .as_ref()
+            .is_none_or(|text| text.chars().count() <= 256),
+        "Use a name filter of up to 256 characters."
+    );
+    let tx = db.transaction()?;
+    let page = if storage_version(&tx)? >= ADVANCED_VERSION {
+        "MAX(c.page)"
+    } else {
+        "NULL"
+    };
+    let mut listed = Vec::new();
+    {
+        let mut statement = tx.prepare(&format!(
+            "SELECT s.path, COUNT(*), {page},
+                    (SELECT f.chunk_id FROM chunks f WHERE f.source_id=s.source_id ORDER BY f.row_id LIMIT 1)
+             FROM sources s JOIN chunks c USING(source_id) GROUP BY s.source_id"
+        ))?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, Option<i64>>(2)?,
+                row.get::<_, String>(3)?,
+            ))
+        })?;
+        for row in rows {
+            let (path, passages, pages, first) = row?;
+            let file = Path::new(&path);
+            if extension.is_some_and(|wanted| {
+                !file
+                    .extension()
+                    .is_some_and(|found| found.eq_ignore_ascii_case(wanted))
+            }) {
+                continue;
+            }
+            if let Some(needle) = &needle {
+                let name = file
+                    .file_name()
+                    .map(|name| name.to_string_lossy().to_lowercase())
+                    .unwrap_or_default();
+                if !name.contains(needle.as_str()) {
+                    continue;
+                }
+            }
+            // Sort by folder, then name, so a folder's own files stay together ahead of its subfolders.
+            let key = (
+                file.parent()
+                    .map(|parent| parent.to_string_lossy().to_lowercase())
+                    .unwrap_or_default(),
+                file.file_name()
+                    .map(|name| name.to_string_lossy().to_lowercase())
+                    .unwrap_or_default(),
+            );
+            listed.push((key, path, passages, pages, first));
+        }
+    }
+    listed.sort();
+    let total = listed.len();
+    let mut documents = Vec::new();
+    {
+        let mut passage = passage_by_chunk(&tx)?;
+        for (_, path, passages, pages, first) in listed.into_iter().skip(offset).take(limit) {
+            let evidence = passage.query_row([&first], |row| passage_evidence(row, &first))?;
+            documents.push(json!({
+                "path": path, "passages": passages, "pages": pages, "first": evidence,
+            }));
+        }
+    }
+    tx.commit()?;
+    Ok(json!({
+        "schema_version": 1, "total": total, "offset": offset, "documents": documents,
+        "warnings": ["Listed passages are untrusted document text."],
+    }))
+}
+
 /// Reopen the first available adjacent text passage for the delivered evidence.
 /// Keep the supplemental passage independently citable and leave ranking intact.
 pub(crate) fn adjacent_context(db: &mut Connection, evidence: &[Value]) -> Result<Option<Value>> {
@@ -2857,6 +2948,80 @@ mod local_ingest_tests {
         assert!(!first.to_string().contains("secret"));
         assert!(preview(&mut db, id, "wrong", 1).is_err());
         assert!(preview(&mut db, id, rev, u32::MAX).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn documents_filter_before_paging_and_reopen_their_first_section() -> Result<()> {
+        let fixture = Fixture::new();
+        let mut db = open(&fixture.state, true)?;
+        fixture.write("b-notes.md", b"Notes about the orchard.");
+        fixture.write("A-Plan.TXT", b"Plan the orchard walk.");
+        fixture.write(
+            "c-log.txt",
+            format!("{}kiln", "ember ".repeat(3000)).as_bytes(),
+        );
+        fixture.write("empty.txt", b"");
+        fs::create_dir(fixture.root.join("Bins")).unwrap();
+        fixture.write("Bins/a-crate.md", b"Crate the orchard apples.");
+        fixture.scan(&mut db, MAX_BATCH_BYTES, false);
+
+        // A folder's own files stay together ahead of its subfolders.
+        let all = documents(&mut db, None, None, 10, 0)?;
+        assert_eq!(all["total"], 4);
+        let names: Vec<_> = all["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| {
+                item["path"]
+                    .as_str()
+                    .unwrap()
+                    .rsplit(['/', '\\'])
+                    .next()
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(
+            names,
+            ["A-Plan.TXT", "b-notes.md", "c-log.txt", "a-crate.md"]
+        );
+        let rest = documents(&mut db, None, None, 2, 2)?;
+        let long = &rest["documents"][0];
+        assert!(long["passages"].as_i64().unwrap() > 1);
+        assert!(long["first"]["text"].as_str().unwrap().starts_with("ember"));
+
+        // The listed first passage reopens the first reader section at its revision.
+        let first = &long["first"];
+        let section = preview(
+            &mut db,
+            first["chunk_id"].as_str().unwrap(),
+            first["revision"].as_str().unwrap(),
+            0,
+        )?;
+        assert_eq!(section["section"], 1);
+        assert_eq!(section["items"][0]["chunk_id"], first["chunk_id"]);
+
+        assert_eq!(rest["total"], 4);
+        assert!(
+            rest["documents"][1]["path"]
+                .as_str()
+                .unwrap()
+                .ends_with("a-crate.md")
+        );
+        let text = documents(&mut db, Some("txt"), None, 10, 0)?;
+        assert_eq!(text["total"], 2);
+        let named = documents(&mut db, None, Some(" PLAN "), 10, 0)?;
+        assert_eq!(named["total"], 1);
+        assert!(
+            named["documents"][0]["path"]
+                .as_str()
+                .unwrap()
+                .ends_with("A-Plan.TXT")
+        );
+        assert_eq!(documents(&mut db, Some("pdf"), None, 10, 0)?["total"], 0);
+        assert!(documents(&mut db, None, None, 0, 0).is_err());
+        assert!(documents(&mut db, None, None, 501, 0).is_err());
         Ok(())
     }
 

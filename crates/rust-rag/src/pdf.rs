@@ -2,8 +2,12 @@
 
 use crate::document_worker::{self, MAX_INPUT};
 use anyhow::{Context, Result, bail, ensure};
-use lopdf::{DecompressError, Document, Error as LopdfError, LoadOptions};
+use lopdf::content::Content;
+use lopdf::{
+    DecompressError, Document, Encoding, Error as LopdfError, LoadOptions, Object, ObjectId,
+};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 const MAX_DECOMPRESSED: usize = 16 * 1024 * 1024;
 const MAX_PAGES: usize = 200;
 const MAX_CHARACTERS: usize = 2_000_000;
@@ -127,12 +131,12 @@ fn parse(raw: &[u8]) -> std::result::Result<Vec<String>, &'static str> {
         return Err(ENCRYPTED);
     }
     let count = page_count(&document)?;
+    let ids = document.get_pages();
     let mut pages = Vec::with_capacity(count);
     let mut characters = count.saturating_sub(1) * 2;
     for number in 1..=count as u32 {
-        let text = document
-            .extract_text_with_limit(&[number], MAX_DECOMPRESSED)
-            .map_err(parse_error)?;
+        let id = *ids.get(&number).ok_or(INVALID)?;
+        let text = page_text(&document, id).map_err(parse_error)?;
         characters += text.chars().count();
         if characters > MAX_CHARACTERS {
             return Err(TOO_MUCH_TEXT);
@@ -141,6 +145,94 @@ fn parse(raw: &[u8]) -> std::result::Result<Vec<String>, &'static str> {
     }
     validate_pages(&pages)?;
     Ok(pages)
+}
+
+/// Read a page's text operators like lopdf's `extract_text`, and also start a new
+/// line when `Td`/`TD` move down or `Tm` changes the baseline. Without that, PDFs
+/// that place each line with a text move join the last word of one line to the
+/// first word of the next.
+fn page_text(document: &Document, page: ObjectId) -> std::result::Result<String, LopdfError> {
+    let mut encodings = BTreeMap::new();
+    for (name, font) in document.get_page_fonts(page)? {
+        encodings.insert(
+            name,
+            font.get_font_encoding_with_limit(document, MAX_DECOMPRESSED)?,
+        );
+    }
+    let content = Content::decode(&document.get_page_content_with_limit(page, MAX_DECOMPRESSED)?)?;
+    let mut text = String::new();
+    let mut encoding = None;
+    let mut baseline = None;
+    let newline = |text: &mut String| {
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+    };
+    for operation in &content.operations {
+        let operands = &operation.operands;
+        match operation.operator.as_str() {
+            "Tf" => {
+                let font = operands
+                    .first()
+                    .ok_or_else(|| LopdfError::Syntax("missing font operand".into()))?;
+                encoding = encodings.get(font.as_name()?);
+            }
+            "Tj" | "TJ" | "'" | "\"" => {
+                if operation.operator != "Tj" && operation.operator != "TJ" {
+                    newline(&mut text);
+                }
+                let shown = if operation.operator == "\"" {
+                    operands.get(2..).unwrap_or_default()
+                } else {
+                    &operands[..]
+                };
+                if let Some(encoding) = encoding {
+                    collect_text(&mut text, encoding, shown)?;
+                }
+            }
+            "Td" | "TD" => {
+                if operands.get(1).and_then(|y| y.as_float().ok()) != Some(0.0) {
+                    newline(&mut text);
+                }
+                baseline = None;
+            }
+            "Tm" => {
+                let y = operands.get(5).and_then(|y| y.as_float().ok());
+                if baseline.is_some() && baseline != y {
+                    newline(&mut text);
+                }
+                baseline = y;
+            }
+            "T*" => newline(&mut text),
+            "ET" => {
+                newline(&mut text);
+                baseline = None;
+            }
+            _ => {}
+        }
+    }
+    Ok(text)
+}
+
+/// Strings decode with the current font. Wide `TJ` gaps and the end of a `TJ` array read as spaces.
+fn collect_text(
+    text: &mut String,
+    encoding: &Encoding,
+    operands: &[Object],
+) -> std::result::Result<(), LopdfError> {
+    for operand in operands {
+        match operand {
+            Object::String(bytes, _) => text.push_str(&Document::decode_text(encoding, bytes)?),
+            Object::Array(items) => {
+                collect_text(text, encoding, items)?;
+                text.push(' ');
+            }
+            Object::Integer(gap) if *gap < -100 => text.push(' '),
+            Object::Real(gap) if *gap < -100.0 => text.push(' '),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 pub fn worker() -> Result<()> {
@@ -193,6 +285,24 @@ mod tests {
     fn blank_page_preserves_the_following_page_number() {
         let bytes = fixture(&[b"", b"BT /F1 11 Tf (cabinet nine) Tj ET"], 2, false);
         assert_eq!(parse(&bytes).unwrap(), ["", "cabinet nine\n"]);
+    }
+
+    #[test]
+    fn line_moves_and_font_changes_keep_words_apart() {
+        let bytes = fixture(
+            &[
+                b"BT /F1 16 Tf 54 740 Td (Move-out) Tj /F1 11 Tf 0 -30 Td (The tenant) Tj \
+                0 -18 Td [(gives)-250(notice.)] TJ 40 0 Td (Keys) Tj ET \
+                BT 1 0 0 1 54 600 Tm (Pets ) Tj 1 0 0 1 80 600 Tm (allowed) Tj \
+                1 0 0 1 54 582 Tm (Smoking) Tj ET",
+            ],
+            1,
+            false,
+        );
+        assert_eq!(
+            parse(&bytes).unwrap(),
+            ["Move-out\nThe tenant\ngives notice. Keys\nPets allowed\nSmoking\n"]
+        );
     }
 
     #[test]

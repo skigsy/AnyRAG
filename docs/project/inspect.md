@@ -37,3 +37,7 @@ Each saved folder owns its own SQLite index and lock. Result limits apply during
 ## Local model setup and document previews
 
 The desktop currently depends on an operator-managed local server. The app needs explicit downloads, pinned checksums, isolated runtime files and an owned process with a private loopback connection. Existing citations already include the source hash and exact passage. A changed file must never stand in for the cited revision. Windows PDF rendering can show original pages. The index supplies text, paragraph and cell context without loading Office or executing document content.
+
+## Document browsing and answer reliability
+
+Testing v1.7.1 with a real local model on synthetic multi-format folders showed bare citation replies to follow-ups and combined answers that cited only one of the files they used. PDFs that place each line with a text move lost their line breaks during extraction, which merged words across lines in passages, search and answers. The index already stores each document's passages and revision, so a document list needs no new storage. PDF thumbnails use the reader's hash-checked rendering path.

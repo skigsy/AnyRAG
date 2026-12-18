@@ -25,7 +25,8 @@ internal static class PdfPageView
         return result < 0 ? IntPtr.Zero : device;
     });
 
-    internal static async Task<Tuple<BitmapSource,int>> Render(byte[] bytes, int number)
+    // A positive width renders a small thumbnail of that many pixels across.
+    internal static async Task<Tuple<BitmapSource,int>> Render(byte[] bytes, int number, int width = 0)
     {
         // WinRT also supports software rendering on machines without a hardware device.
         _ = Graphics.Value;
@@ -34,7 +35,8 @@ internal static class PdfPageView
         using (var output = new InMemoryRandomAccessStream()) {
             var document = await PdfDocument.LoadFromStreamAsync(source);
             using (var page = document.GetPage((uint)(number - 1))) {
-                double scale = Math.Min(1200 / page.Size.Width, 1800 / page.Size.Height);
+                double scale = width > 0 ? Math.Min(width / page.Size.Width, 2.0 * width / page.Size.Height) :
+                    Math.Min(1200 / page.Size.Width, 1800 / page.Size.Height);
                 await page.RenderToStreamAsync(output, new PdfPageRenderOptions {
                     DestinationWidth = (uint)Math.Max(1, page.Size.Width * scale),
                     DestinationHeight = (uint)Math.Max(1, page.Size.Height * scale)

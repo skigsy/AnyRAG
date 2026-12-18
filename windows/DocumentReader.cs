@@ -151,7 +151,8 @@ public sealed partial class FirstSearch
         Label("Origin").Text = !allFolders && folder == Path.Combine(session, "Sample notes") ?
             Path.GetFileName(hit.path) + "   ·   Sample note" : (location == "" ? "" : location + "\n") + hit.path;
         Label("Origin").ToolTip = Label("Origin").Text;
-        Label("Locator").Text = "CITED PASSAGE" + (location == "" ? "" : "   /   " + location);
+        Label("Locator").Text = (browsing ? "OPENING PASSAGE" : "CITED PASSAGE") + (location == "" ? "" : "   /   " + location);
+        ActionButton("Jump").Content = browsing ? "Back to the start" : "Return to citation";
         Label("PageNumber").Text = (image != null ? "Page " : "Saved text   ·   ") + number + " of " + totalPages;
         Box("Passage").Text = hit.text;
         Show("Nav", totalPages > 1);

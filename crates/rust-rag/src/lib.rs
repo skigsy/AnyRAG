@@ -319,6 +319,21 @@ enum Command {
         #[arg(long)]
         preview_page: Option<u32>,
     },
+    /// List indexed documents with their first passage, for browsing a library
+    Documents {
+        /// Restrict the list to one file extension
+        #[arg(long, value_parser = ["pdf", "docx", "xlsx", "md", "txt"])]
+        file_type: Option<String>,
+        /// Keep documents whose file name contains this text
+        #[arg(long)]
+        name: Option<String>,
+        /// Documents per page, from 1 to 500
+        #[arg(long, default_value_t = 60)]
+        limit: usize,
+        /// Documents to skip, ordered by folder and then file name
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+    },
     /// Index embeddings for active passages using an explicit endpoint
     #[cfg(feature = "model")]
     Embed {
@@ -724,6 +739,18 @@ fn run(cli: Cli) -> Result<Value> {
             Some(page) => store::preview(&mut db, &chunk_id, &revision, page),
             None => store::open_citation(&mut db, &chunk_id, &revision),
         },
+        Command::Documents {
+            file_type,
+            name,
+            limit,
+            offset,
+        } => store::documents(
+            &mut db,
+            file_type.as_deref(),
+            name.as_deref(),
+            limit,
+            offset,
+        ),
         #[cfg(feature = "model")]
         Command::Embed {
             embedding,

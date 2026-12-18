@@ -16,6 +16,8 @@ internal sealed class LibraryStore
         [DataMember] public string[] Recent = new string[0];
         [DataMember] public int Count;
         [DataMember] public DateTime Checked;
+        // Ready documents by type: PDF, Word, Excel, Markdown and text. Older records omit it.
+        [DataMember] public int[] Types;
         public string DirectoryPath;
 
         public void Remember(string words)
@@ -72,7 +74,8 @@ internal sealed class LibraryStore
                     using (var input = file.OpenRead()) {
                         var entry = (Entry)new DataContractJsonSerializer(typeof(Entry)).ReadObject(input);
                         if (entry == null || string.IsNullOrWhiteSpace(entry.Folder) || entry.Recent == null ||
-                            entry.Recent.Length > 5 || entry.Recent.Any(q => q == null || q.Length > 512))
+                            entry.Recent.Length > 5 || entry.Recent.Any(q => q == null || q.Length > 512) ||
+                            entry.Types != null && (entry.Types.Length != 5 || entry.Types.Any(n => n < 0)))
                             throw new InvalidDataException();
                         entry.DirectoryPath = path;
                         items.Add(entry);

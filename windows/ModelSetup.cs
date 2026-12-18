@@ -122,7 +122,7 @@ public sealed partial class FirstSearch
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".part";
         try {
             using (var client = new HttpClient(new HttpClientHandler { UseCookies = false }) { Timeout = TimeSpan.FromSeconds(45) }) {
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("AnyRAG/1.7");
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("AnyRAG/1.8");
                 long done = 0;
                 for (int attempt = 0; done < size; attempt++) {
                     token.ThrowIfCancellationRequested();

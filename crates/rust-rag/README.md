@@ -6,6 +6,8 @@ Use `rust-rag query 'deposit' --file-type pdf --json` to restrict lexical result
 
 Add `--preview-page 0` to `citation CHUNK_ID --revision REVISION --json` to get the cited section, or pass a one-based section number. The response includes `items` (up to six passages), `section`, `sections` and `cited`. PDF page numbers are separate from text sections.
 
+Use `rust-rag documents --json` to list indexed documents for a browser or picker. Narrow it with `--file-type`, or with `--name TEXT` to keep file names that contain the text, ignoring case. Page with `--limit` (1 to 500, default 60) and `--offset`. Files are ordered by folder, then name, so each folder's own files come before its subfolders. Each entry has `path`, `passages`, `pages` (PDF pages on advanced indexes, otherwise null) and `first`, the opening passage with the `chunk_id` and `revision` to pass to `citation --preview-page`. `total` counts every match before paging.
+
 ## Build and try it
 
 The [source review and citation walkthrough](../../docs/setup.md#review-sources-and-explain-results)
@@ -140,7 +142,7 @@ them, not both. [Reference client](../../examples/mcp-answer-client.mjs)
 
 ### Guided relationships on a shared service
 
-Use the v1.7.1 Linux image or build with `--features mcp,shared`. In the MCP client's stdio configuration, give each reader their own signed service credential file and run `rust-rag mcp --shared-url https://search.example.com --bearer-token-file /private/reader.jwt`. Keep the file private and outside the checkout. On Unix, use owner-only permissions such as `chmod 600`. For a Windows source build, restrict the file's ACL to the reader account. The client leaves Windows ACL verification to the operator. Restart the subprocess after refreshing the reader's token. For local development use HTTP with a numeric loopback address such as `127.0.0.1`. Use HTTPS with a trusted certificate for other origins. The client ignores proxy settings and rejects redirects.
+Use the v1.8.0 Linux image or build with `--features mcp,shared`. In the MCP client's stdio configuration, give each reader their own signed service credential file and run `rust-rag mcp --shared-url https://search.example.com --bearer-token-file /private/reader.jwt`. Keep the file private and outside the checkout. On Unix, use owner-only permissions such as `chmod 600`. For a Windows source build, restrict the file's ACL to the reader account. The client leaves Windows ACL verification to the operator. Restart the subprocess after refreshing the reader's token. For local development use HTTP with a numeric loopback address such as `127.0.0.1`. Use HTTPS with a trusted certificate for other origins. The client ignores proxy settings and rejects redirects.
 
 For the [verified Linux image](../../infra/private-vm.md#load-a-reviewed-release-archive), set `reader_token` to the absolute path of the reader's token file and `shared_origin` to the private service's HTTPS origin, reachable from Docker. Configure the client to launch this stdio command with `docker` as the executable and the remaining tokens as its arguments. Use literal values in JSON-based client configuration.
 

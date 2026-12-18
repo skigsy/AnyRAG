@@ -39,3 +39,9 @@ Check two independent folders, filters before result limits, visible highlights,
 1. Detect memory, available disk and CPU capacity. Start a verified local chat runtime on demand, explain the download, allow cancellation and reuse the verified cache offline. Stop the owned process without touching external servers. Keep manual setup available.
 2. Display the selected passage beside the conversation, retain highlights and revision identity while navigating pages or nearby text, and stack panels at narrow widths. Check real PDF output, shifted revisions, document locators and cross-folder answers.
 3. Rehearse model startup, offline reuse, failure and cleanup with synthetic files. Test both hosted archives, then publish the two desktop features together.
+
+## Document browsing and answer reliability acceptance
+
+1. List indexed documents with their opening passage, with filters applied before paging and each folder's files kept together. Show cards with a PDF first page where Windows can draw it, a name filter, a quick look and the reader opened at the start. Accept one dropped folder and decline files or several folders.
+2. Keep two earlier turns and the passages they cited for follow-ups. Combine passages from several files and cite each. Retry a citation-only reply once, quote the cited sentence if the retry still states nothing, and say when the files do not answer. Send no file names or paths.
+3. Score a real local model on synthetic multi-format folders against the previous release. Verify both hosted archives before publishing the two features together.

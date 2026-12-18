@@ -81,6 +81,7 @@
     "docs/assets/anyrag-still.svg",
     "docs/assets/start.svg",
     "docs/assets/desktop-chat.png",
+    "docs/assets/document-browser.png",
     "docs/assets/document-reader.png",
     "docs/assets/first-search-windows.png",
     "docs/assets/first-search.svg",
@@ -149,11 +150,13 @@
     "README.md",
     "rust-toolchain.toml",
     "scripts/bootstrap_gitleaks.py",
+    "scripts/answer_collections.py",
     "scripts/build_native_release.py",
     "scripts/check_advisories.py",
     "scripts/check_shared_mutants.py",
     "scripts/check_workspace.py",
     "scripts/desktop_fixtures.py",
+    "scripts/eval_desktop_answers.ps1",
     "scripts/prepare_ettin_reranker.py",
     "scripts/rehearse_company.py",
     "scripts/rehearse_graph_quality.py",
@@ -176,6 +179,7 @@
     "windows/LocalChat.cs",
     "windows/ModelSetup.cs",
     "windows/DocumentReader.cs",
+    "windows/DocumentBrowser.cs",
     "windows/PdfPageView.cs"
   ]
 }

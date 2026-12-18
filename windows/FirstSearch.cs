@@ -100,6 +100,7 @@ public sealed partial class FirstSearch : IDisposable
         BindChat();
         BindSetup();
         BindReader();
+        BindBrowser();
         ActionButton("ClearRecent").Click += (s,e) => {
             if (current == null) return;
             try {
@@ -128,8 +129,8 @@ public sealed partial class FirstSearch : IDisposable
         selected = null;
         Hits.Children.Clear();
         CloseReader();
-        Show("Hits", true);
-        Show("Chat", Turns.Children.Count > 0);
+        Show("Hits", !browsing);
+        Show("Chat", !browsing && Turns.Children.Count > 0);
     }
 
     // Escape Windows argv syntax, including a trailing slash and quoted search phrases.
@@ -156,12 +157,13 @@ public sealed partial class FirstSearch : IDisposable
         }
     }
 
-    async void Work(string progress, string recovery, Func<Task> step, bool automatic = false)
+    // A quiet step leaves the window enabled and focus in place, for example while typing a filter.
+    async void Work(string progress, string recovery, Func<Task> step, bool automatic = false, bool quiet = false)
     {
         if (busy) return;
         var previous = Keyboard.FocusedElement;
         busy = true;
-        Get<StackPanel>("Panel").IsEnabled = false;
+        if (!quiet) Get<StackPanel>("Panel").IsEnabled = false;
         Label("ErrorText").Text = "";
         Label("Message").Text = progress;
         try {
@@ -178,14 +180,18 @@ public sealed partial class FirstSearch : IDisposable
             busy = false;
             Get<StackPanel>("Panel").IsEnabled = true;
             if (closing) window.Close();
+            else if (quiet) { }
             else if (automatic) previous?.Focus();
             else if (Label("ErrorText").Text.Length + Label("Message").Text.Length > 0) {
-                Box(Get<StackPanel>("Library").Visibility == Visibility.Visible ? "Question" : "Folder").Focus();
+                Box(Get<StackPanel>("Library").Visibility != Visibility.Visible ? "Folder" : browsing ? "NameFilter" : "Question").Focus();
                 Label("ErrorText").BringIntoView();
             }
             else if (Get<Border>("Detail").Visibility == Visibility.Visible) {
                 ActionButton("Back").Focus();
                 Get<Border>("Detail").BringIntoView();
+            } else if (browsing) {
+                var card = FirstCard();
+                if (card != null) card.Focus(); else Box("NameFilter").Focus();
             } else if (Hits.Children.Count > 0) {
                 Hits.Children[0].Focus();
                 ((Button)Hits.Children[0]).BringIntoView();
@@ -199,6 +205,8 @@ public sealed partial class FirstSearch : IDisposable
         Dispose();
         allFolders = false;
         unavailable.Clear();
+        thumbnails.Clear();
+        SetMode(false);
         ResetChat();
         Get<ComboBox>("FileType").SelectedIndex = 0;
         ClearMatches();
@@ -222,8 +230,9 @@ public sealed partial class FirstSearch : IDisposable
         foreach (var item in items) {
             var row = new DockPanel { Margin = new Thickness(0,4,0,5) };
             var forget = new Button { Content = "Forget…", Padding = new Thickness(12,9,12,9),
-                Margin = new Thickness(10,0,0,0), Background = Brushes.Transparent };
+                Margin = new Thickness(8,0,0,0), Background = Brushes.Transparent };
             DockPanel.SetDock(forget, Dock.Right);
+            System.Windows.Automation.AutomationProperties.SetName(forget, "Forget " + item.Folder);
             forget.Click += (s,e) => {
                 pending = item;
                 Label("ForgetText").Text = "Forget “" + item.Folder +
@@ -233,12 +242,20 @@ public sealed partial class FirstSearch : IDisposable
                 ActionButton("CancelForget").BringIntoView();
             };
             row.Children.Add(forget);
+            var browse = new Button { Content = "▦   Browse", Padding = new Thickness(12,9,12,9), Margin = new Thickness(8,0,0,0),
+                VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(browse, Dock.Right);
+            System.Windows.Automation.AutomationProperties.SetName(browse, "Browse documents in " + item.Folder);
+            browse.Click += (s,e) => { openBrowse = true; Start(false, item); };
+            row.Children.Add(browse);
             var card = new StackPanel();
             card.Children.Add(new TextBlock { Text = Path.GetFileName(item.Folder) + "    →", Foreground = Brushes.Wheat });
             card.Children.Add(new TextBlock { Text = item.Folder, FontWeight = FontWeights.Normal,
                 FontSize = 14, Margin = new Thickness(0,3,0,3) });
-            card.Children.Add(new TextBlock { Text = item.Count + (item.Count == 1 ? " file" : " files") +
-                "   ·   Last checked " + item.Checked.ToLocalTime().ToString("g"), FontSize = 13 });
+            bool typed = item.Types != null && item.Types.Sum() > 0;
+            if (typed) card.Children.Add(TypeBar(item.Types));
+            card.Children.Add(new TextBlock { Text = (typed ? TypeSummary(item.Types) : item.Count + (item.Count == 1 ? " file" : " files")) +
+                "   ·   Last checked " + item.Checked.ToLocalTime().ToString("g"), FontSize = 13, FontWeight = FontWeights.Normal });
             var open = new Button { Content = card, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             System.Windows.Automation.AutomationProperties.SetName(open, "Open " + item.Folder);
             open.Click += (s,e) => Start(false, item);
@@ -252,7 +269,7 @@ public sealed partial class FirstSearch : IDisposable
     {
         var panel = Get<WrapPanel>("Recent");
         panel.Children.Clear();
-        Show("History", current != null && current.Recent.Length > 0);
+        Show("History", !browsing && current != null && current.Recent.Length > 0);
         if (current == null) return;
         foreach (string words in current.Recent) {
             var chip = new Button { Content = new TextBlock { Text = words, TextTrimming = TextTrimming.CharacterEllipsis,
@@ -275,6 +292,8 @@ public sealed partial class FirstSearch : IDisposable
 
     void Start(bool sample, LibraryStore.Entry saved = null)
     {
+        bool browseAfter = openBrowse;
+        openBrowse = false;
         Work("Reading your files…", "Couldn’t read this folder. Check that it’s local and isn’t open in another AnyRAG window.", async () => {
             Dispose();
             string path = saved?.Folder ?? Box("Folder").Text.Trim().Trim('"');
@@ -335,8 +354,10 @@ public sealed partial class FirstSearch : IDisposable
             Show("Refresh", !sample);
             Show("Welcome", false);
             Show("Library", true);
+            SetMode(browseAfter);
             RecentSearches();
             Get<ScrollViewer>("Scroll").ScrollToTop();
+            if (browseAfter) await ListDocuments(false);
         });
     }
 
@@ -386,7 +407,8 @@ public sealed partial class FirstSearch : IDisposable
             (skipped.Length > 20 ? "\nShowing the first 20." : "") +
             "\nScanned images, password-protected files and older Office formats may need conversion.";
         Show("Review", skipped.Length > 0);
-        if (review.updated_sources + review.removed_sources > 0 || partial && !wasPartial) {
+        scanChanged = review.updated_sources + review.removed_sources > 0;
+        if (scanChanged || partial && !wasPartial) {
             ClearMatches();
             ClearConversation();
             if (Box("Question").Text.Length > 0) Label("Tip").Text = "Your folder changed. Search again for the latest matches.";
@@ -395,7 +417,11 @@ public sealed partial class FirstSearch : IDisposable
         var now = DateTime.UtcNow;
         Label("Sync").Text = (current == null ? "Temporary" : watcherFault ? "Checking every two minutes" : "Auto-update on") +
             "   ·   Checked " + now.ToLocalTime().ToString("T");
-        if (current != null) { current.Count = count; current.Checked = now; }
+        if (current != null) {
+            current.Count = count;
+            current.Checked = now;
+            current.Types = Kinds(review.source_review.Where(x => x.status == "indexed" || x.status == "unchanged").Select(x => x.path));
+        }
         nextScan = now.AddMinutes(2);
         return count;
     }
@@ -413,6 +439,7 @@ public sealed partial class FirstSearch : IDisposable
             if (current != null && watcherFault) Watch();
             await Scan();
             current?.Save();
+            if (browsing && scanChanged) await ListDocuments(false);
         }, automatic);
     }
 

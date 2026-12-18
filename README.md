@@ -35,22 +35,28 @@ If somebody changes the agreement and you sync the folder, AnyRAG retires the ol
 
 ### On Windows
 
-1. [Download AnyRAG for Windows x64](https://github.com/skigsy/AnyRAG/releases/download/v1.7.1/rust-rag-1.7.1-windows-x64.zip). Right-click the ZIP, choose **Extract All**, then double-click **AnyRAG.exe** inside the extracted folder.
+1. [Download AnyRAG for Windows x64](https://github.com/skigsy/AnyRAG/releases/download/v1.8.0/rust-rag-1.8.0-windows-x64.zip). Right-click the ZIP, choose **Extract All**, then double-click **AnyRAG.exe** inside the extracted folder.
 2. Choose **Try sample notes** and click **Search**. Open **venue.md** to see which deadline applies.
-3. Go **Home** → **Browse** and pick a folder. It can include PDFs with selectable text, Word documents (.docx), Excel workbooks (.xlsx), text files and Markdown notes.
+3. Go **Home**, then drag a folder onto the window or click **Choose folder…**. It can include PDFs with selectable text, Word documents (.docx), Excel workbooks (.xlsx), text files and Markdown notes.
 4. Click **Read this folder**. Search for a name or phrase you remember. Open a result to see where it came from, down to the page, paragraph or spreadsheet cell.
 
-<img src="./docs/assets/first-search-windows.png" width="720" alt="AnyRAG first search window with sample notes and a folder picker" />
+<img src="./docs/assets/first-search-windows.png" width="720" alt="AnyRAG first search window with a folder drop zone, a folder picker and sample notes" />
 
 **Come back to the same files?** Check **Save to my library** before reading the folder. Next time it’ll be waiting on the home screen with your last five searches. AnyRAG checks for changes when you open a saved folder and keeps it updated while you work.
 
 Leave the box unchecked for a one-time search. Both modes work offline. [See how to clear history or forget a folder](docs/setup.md#your-library).
 
-[**Linux walkthrough**](docs/setup.md#try-personal-search-in-the-linux-image) · [**Command-line setup**](docs/setup.md#search-your-own-files) · [**Build from source**](docs/setup.md#install-from-this-repository) · [**All v1.7.1 downloads**](https://github.com/skigsy/AnyRAG/releases/tag/v1.7.1)
+[**Linux walkthrough**](docs/setup.md#try-personal-search-in-the-linux-image) · [**Command-line setup**](docs/setup.md#search-your-own-files) · [**Build from source**](docs/setup.md#install-from-this-repository) · [**All v1.8.0 downloads**](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.0)
 
 ### Which folder was it in?
 
 Choose **Search all saved folders** on the home screen. Try a name, then narrow the results to Word, Excel, PDF, Markdown or plain text. If a drive is unplugged, you’ll see how many folders were available. Choose **Refresh** when it’s back.
+
+### See what’s in a folder
+
+Choose **Browse** beside the folder name to see every readable document as a card. Searchable PDFs show their first page. Other files show their opening lines. Type part of a name or pick a file type to narrow the shelf, hover for a quick look and click a card to read it beside the list. On the home screen, each saved folder has its own **Browse** button.
+
+<img src="./docs/assets/document-browser.png" width="100%" alt="Five documents from a sample apartment folder shown as cards, with the first page of the lease PDF" />
 
 ### Ask a follow-up and read the fine print
 
@@ -58,7 +64,9 @@ Open **Try sample notes** → **Local chat** → **Download and start**. AnyRAG 
 
 Type “When do we have to cancel to get our deposit back?” and click **Ask**. Open **[1] venue.md**, then ask “What exactly will they refund?” The highlighted sentence stays beside the conversation.
 
-<img src="./docs/assets/document-reader.png" width="100%" alt="Two local answers alongside the highlighted deposit clause in the original venue note" />
+Your own folders work the same way. Follow-ups keep the thread, so “And how soon do I get my deposit back after that?” stays about the lease. One answer can draw on several files and cite each of them. If your files don’t cover the question, AnyRAG says so and shows the closest passages. [How answers are checked](docs/setup.md#local-chat-on-windows)
+
+<img src="./docs/assets/document-reader.png" width="100%" alt="A local follow-up answer about the deposit beside page 2 of a lease PDF with the cited clause highlighted" />
 
 Open a search result the same way, even without AI. Flip through PDF pages, read the paragraphs around a Word match or check which spreadsheet cell supplied a number. [How previews work](docs/setup.md#read-the-source)
 

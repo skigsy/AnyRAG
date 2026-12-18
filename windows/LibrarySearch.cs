@@ -43,6 +43,8 @@ public sealed partial class FirstSearch
                             review.source_review.Any(x => x.status == "failed")) partial++;
                         item.Count = review.updated_sources + review.unchanged_sources;
                         item.Checked = DateTime.UtcNow;
+                        item.Types = Kinds(review.source_review.Where(x => x.status == "indexed" || x.status == "unchanged")
+                            .Select(x => x.path));
                         item.Save();
                     }
                 } catch (Exception) { unavailable.Add(item.DirectoryPath); }
@@ -50,6 +52,7 @@ public sealed partial class FirstSearch
             Summary(entries.Length, unavailable.Count);
             Label("Sync").Text = "Use Refresh to include new edits." +
                 (partial == 0 ? "" : " Incomplete scans may include earlier copies. Review each folder before relying on a result.");
+            if (browsing) await ListDocuments(false);
         });
     }
 

@@ -30,7 +30,7 @@ SOURCES = (
     ".cargo/config.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "LICENSE",
     f"{CRATE_SOURCE}/Cargo.toml", f"{CRATE_SOURCE}/src", "windows/FirstSearch.cs", "windows/FirstSearch.xaml",
     "windows/LibraryStore.cs", "windows/LibrarySearch.cs", "windows/LocalChat.cs",
-    "windows/ModelSetup.cs", "windows/DocumentReader.cs", "windows/PdfPageView.cs",
+    "windows/ModelSetup.cs", "windows/DocumentReader.cs", "windows/PdfPageView.cs", "windows/DocumentBrowser.cs",
 )
 RUST_FLAGS = ("-C", "target-feature=+crt-static", "-C", "link-arg=/Brepro")
 PERMISSIVE = {
@@ -290,7 +290,8 @@ def build_window(source: Path, output: Path) -> bytes:
                     f"/reference:{winmd}", "/resource:windows/FirstSearch.xaml,FirstSearch.xaml",
                     "windows/FirstSearch.cs", "windows/LibraryStore.cs",
                     "windows/LibrarySearch.cs", "windows/LocalChat.cs",
-                    "windows/ModelSetup.cs", "windows/DocumentReader.cs", "windows/PdfPageView.cs"],
+                    "windows/ModelSetup.cs", "windows/DocumentReader.cs", "windows/PdfPageView.cs",
+                    "windows/DocumentBrowser.cs"],
                    check=True, cwd=source, stdout=sys.stderr)
     return output.read_bytes()
 

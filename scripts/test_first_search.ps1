@@ -12,9 +12,7 @@ $window = [FirstSearch]::Create((Join-Path $work 'app'))
     [Windows.Threading.DispatcherSynchronizationContext]::new($window.Dispatcher))
 function Control($name) { $window.FindName($name) }
 function Assert-True($condition, $name) { if (!$condition) { throw "Failed $name" } }
-function Press-Button($button, $expectedError = '') {
-    Assert-True $button.IsEnabled $button.Content
-    $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+function Wait-Idle($expectedError = '') {
     $timeout = [DateTime]::UtcNow.AddSeconds(105)
     while (!(Control Panel).IsEnabled) {
         if ([DateTime]::UtcNow -gt $timeout) { throw 'Search timed out' }
@@ -24,6 +22,29 @@ function Press-Button($button, $expectedError = '') {
     if ($expectedError) { Assert-True ((Control ErrorText).Text -match $expectedError) $expectedError }
     else { Assert-True (!(Control ErrorText).Text) (Control ErrorText).Text }
 }
+function Press-Button($button, $expectedError = '') {
+    Assert-True $button.IsEnabled $button.Content
+    $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    Wait-Idle $expectedError
+}
+function Wait-Until([scriptblock]$condition, $name) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    while (!(& $condition) -or $window.DataContext.Busy) {
+        if ([DateTime]::UtcNow -gt $deadline) { throw "Timed out: $name" }
+        $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Background)
+        Start-Sleep -Milliseconds 20
+    }
+}
+# A real Windows file-drop data object, as Explorer supplies it.
+function Drop-Paths([string[]]$paths) {
+    $data = [Windows.DataObject]::new([Windows.DataFormats]::FileDrop, [string[]]$paths)
+    $accepted = $window.DataContext.Accept($data)
+    Wait-Idle
+    $accepted
+}
+# Styled answers and headers are built from runs, so read their combined text.
+function Text-Of($block) { [Windows.Documents.TextRange]::new($block.ContentStart, $block.ContentEnd).Text }
+function Cards { @((Control Shelves).Children | Where-Object { $_ -is [Windows.Controls.WrapPanel] } | ForEach-Object { $_.Children }) }
 function Wait-Update {
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
     while ((Control Hits).Children.Count -or !(Control Panel).IsEnabled) {
@@ -60,8 +81,8 @@ try {
         (Control Question).Text = 'When do we have to cancel to get our deposit back?'
         Press-Button (Control Ask)
         $card = (Control Turns).Children[0].Child
-        Assert-True ($card.Children[1].Text -match 'May 12') "cited answer $((Control Message).Text)"
-        $card.Children[1].Text
+        Assert-True ((Text-Of $card.Children[1]) -match 'May 12') "cited answer $((Control Message).Text)"
+        (Text-Of $card.Children[1])
         Capture-View desktop-chat 880 770
         Capture-View chat-small 536 540
         Press-Button $card.Children[2]
@@ -73,14 +94,30 @@ try {
         Assert-True ((Control Chat).Visibility -eq 'Visible') 'return to conversation'
         (Control Question).Text = 'What exactly will they refund?'
         Press-Button (Control Ask)
-        Assert-True ((Control Turns).Children.Count -eq 2 -and (Control Turns).Children[0].Child.Children[1].Text -match 'deposit') "follow-up $((Control Message).Text)"
-        (Control Turns).Children[0].Child.Children[1].Text
+        Assert-True ((Control Turns).Children.Count -eq 2 -and (Text-Of (Control Turns).Children[0].Child.Children[1]) -match 'deposit') "follow-up $((Control Message).Text)"
+        (Text-Of (Control Turns).Children[0].Child.Children[1])
         Assert-True ((Control Detail).Visibility -eq 'Visible') 'preview retained during chat'
         Press-Button (Control Back)
         if ($MockChat) {
+            Assert-True ((Control Turns).Children[0].Child.Tag -eq 'answer') 'repaired citation-only reply'
             (Control Question).Text = 'refund with invalid reference'
             Press-Button (Control Ask)
             Assert-True ((Control Message).Text -match 'usable citations' -and (Control Turns).Children.Count -eq 2) 'reject invented citation'
+            (Control Question).Text = 'Which deadlines are in May?'
+            Press-Button (Control Ask)
+            $card = (Control Turns).Children[0].Child
+            $sources = @($card.Children | Where-Object { $_ -is [Windows.Controls.Button] } | ForEach-Object { Split-Path $_.ToolTip -Leaf })
+            Assert-True ((Text-Of $card.Children[1]) -match 'May 12.*May 20' -and ($sources -join ',') -eq 'venue.md,catering.txt') "two-document answer $sources"
+            Capture-View multi-document 880 820
+            (Control Question).Text = 'When does the caterer need the head count?'
+            Press-Button (Control Ask)
+            $card = (Control Turns).Children[0].Child
+            Assert-True ($card.Tag -eq 'quoted' -and (Text-Of $card.Children[1]) -match 'final head count by May 20') "quoted source $((Text-Of $card.Children[1]))"
+            (Control Question).Text = 'Is parking included at the venue?'
+            Press-Button (Control Ask)
+            $card = (Control Turns).Children[0].Child
+            Assert-True ($card.Tag -eq 'insufficient' -and @($card.Children | Where-Object { $_ -is [Windows.Controls.Button] }).Count -ge 1) 'closest passages when unanswered'
+            Assert-True ((Control Turns).Children.Count -eq 4) 'bounded conversation'
         }
         Press-Button (Control ClearChat)
         Assert-True ((Control Turns).Children.Count -eq 0) 'chat cleared'
@@ -169,9 +206,12 @@ try {
         if ($LASTEXITCODE) { throw "PDF renderer failed during rendering or shutdown ($LASTEXITCODE)." }
         'PASS native PDF rendering and process exit'
     }
-    (Control Folder).Text = $notes
+    Assert-True (!(Drop-Paths @((Join-Path $notes 'letter.docx')))) 'decline a dropped file'
+    Assert-True ((Control Message).Text -match 'rather than a single file' -and (Control Welcome).Visibility -eq 'Visible') 'file drop message'
+    Assert-True (!(Drop-Paths @($notes, $work))) 'decline two folders'
+    Assert-True ((Control Message).Text -match 'one folder at a time') 'multiple drop message'
     (Control Keep).IsChecked = $true
-    Press-Button (Control Start)
+    Assert-True (Drop-Paths @($notes)) 'accept a dropped folder'
     Assert-True ((Control Summary).Text -match '4 files.*1 skipped') 'all document readers'
     foreach ($case in @(@('cabinet','Page 1'),@('conservatory','Paragraph 1'),@('azurite','Inventory!C7'))) {
         (Control Question).Text = $case[0]
@@ -190,11 +230,44 @@ try {
             Assert-True ((Control Passage).Text -match 'conservatory' -and (Control Highlight).Visibility -eq 'Visible') 'return to citation'
         }
     }
+    Press-Button (Control BrowseMode)
+    Assert-True ((Control Browser).Visibility -eq 'Visible' -and (Control QueryRow).Visibility -eq 'Collapsed') 'browse mode'
+    Assert-True ((Control BrowseCount).Text -match '^4 documents' -and (Cards).Count -eq 4) "document cards $((Control BrowseCount).Text)"
+    # PowerShell cannot host the WinRT PDF renderer, so cards keep their text page here.
+    # The separate native check (-NativePdf) requires rendered thumbnails.
+    Capture-View browse 1100 820
+    Capture-View browse-small 536 640
+    $pdf = Cards | Where-Object { $_.Tag.path -like '*manual.pdf' }
+    Assert-True ($pdf.ToolTip -ne $null -and $pdf.Content.Children[0].Child.Children[0].Text -match 'Synthetic repair') 'text page and quick look'
+    Press-Button $pdf
+    Assert-True ((Control Detail).Visibility -eq 'Visible' -and (Control Passage).Text -match 'Synthetic' -and (Control Locator).Text -match 'OPENING') 'instant preview'
+    Capture-View browse-preview 1100 820
+    Assert-True ([Windows.Controls.Grid]::GetColumn((Control Detail)) -eq 1) 'preview beside documents'
+    Press-Button (Control Back)
+    (Control FileType).SelectedIndex = 3
+    Wait-Idle
+    Assert-True ((Control BrowseCount).Text -match '^1 document' -and (Cards)[0].Tag.path -like '*parts.xlsx') 'browse by type'
+    (Control FileType).SelectedIndex = 0
+    Wait-Idle
+    (Control NameFilter).Text = 'LETTER'
+    Wait-Until { (Control BrowseCount).Text -match '^1 document' } 'name filter'
+    Assert-True ((Cards)[0].Tag.path -like '*letter.docx') 'filtered card'
+    (Control NameFilter).Text = 'nothing-here'
+    Wait-Until { (Control Message).Text -match 'No documents match' } 'empty filter'
+    (Control NameFilter).Clear()
+    Wait-Until { (Control BrowseCount).Text -match '^4 documents' } 'cleared filter'
+    Press-Button (Control SearchMode)
+    Assert-True ((Control QueryRow).Visibility -eq 'Visible' -and (Control Browser).Visibility -eq 'Collapsed') 'search mode'
     $window.Close()
     $window = [FirstSearch]::Create((Join-Path $work 'app'))
     Assert-True ((Control Saved).Children.Count -eq 1) 'saved folder after restart'
+    $tile = (Control Saved).Children[0].Children[2].Content
+    Assert-True ($tile.Children.Count -eq 4 -and $tile.Children[3].Text -match '1 PDF.*1 Word.*1 Excel.*1 Text') "library tile $($tile.Children[3].Text)"
     Capture-View saved-home
     Capture-View saved-small 536 540
+    Press-Button (Control Saved).Children[0].Children[1]
+    Assert-True ((Control Browser).Visibility -eq 'Visible' -and (Control BrowseCount).Text -match '^4 documents') 'browse from library'
+    Press-Button (Control Change)
     $other = Join-Path $work 'Stone collection'
     [IO.Directory]::CreateDirectory($other) | Out-Null
     [IO.File]::WriteAllText((Join-Path $other 'quote.md'), 'A sample of azurite from the mine.')
@@ -204,6 +277,15 @@ try {
     Press-Button (Control Change)
     Press-Button (Control SearchAll)
     Assert-True ((Control Summary).Text -match '2 of 2') 'two available folders'
+    Press-Button (Control BrowseMode)
+    $headers = @((Control Shelves).Children | Where-Object { $_ -is [Windows.Controls.DockPanel] })
+    Assert-True ($headers.Count -eq 2 -and (Control BrowseCount).Text -match '^5 documents across' -and (Cards).Count -eq 5) "browse library $((Control BrowseCount).Text)"
+    Capture-View browse-library 1100 820
+    $stone = $headers | Where-Object { (Text-Of $_.Children[1]) -match 'Stone collection' }
+    Press-Button $stone.Children[0]
+    Assert-True ((Control Title).Text -eq 'Stone collection' -and (Control BrowseCount).Text -match '^1 document') 'open folder from library browser'
+    Press-Button (Control Change)
+    Press-Button (Control SearchAll)
     (Control Question).Text = 'azurite'
     Press-Button (Control Search)
     Assert-True ((Control Hits).Children.Count -eq 2) 'combined results'
@@ -232,10 +314,10 @@ try {
     Assert-True ((Control Summary).Text -match '1 of 2') 'offline folder skipped'
     [IO.Directory]::Move("$other-away",$other)
     Press-Button (Control Change)
-    $row = (Control Saved).Children | Where-Object { $_.Children[1].Content.Children[0].Text -match 'Stone collection' }
+    $row = (Control Saved).Children | Where-Object { $_.Children[2].Content.Children[0].Text -match 'Stone collection' }
     Press-Button $row.Children[0]
     Press-Button (Control ConfirmForget)
-    Press-Button (Control Saved).Children[0].Children[1]
+    Press-Button (Control Saved).Children[0].Children[2]
     Assert-True ((Control Recent).Children.Count -eq 3) 'recent searches after restart'
     Press-Button (Control Recent).Children[0]
     Assert-True ((Control Question).Text -eq 'azurite') 'repeat last search'
@@ -264,10 +346,10 @@ try {
     Assert-True ((Control Keep).IsChecked -eq $false) 'no inherited opt-in'
     $away = Join-Path $work 'offline'
     [IO.Directory]::Move($notes,$away)
-    Press-Button (Control Saved).Children[0].Children[1]
+    Press-Button (Control Saved).Children[0].Children[2]
     Assert-True ((Control Message).Text -match 'unavailable') 'missing folder'
     [IO.Directory]::Move($away,$notes)
-    Press-Button (Control Saved).Children[0].Children[1]
+    Press-Button (Control Saved).Children[0].Children[2]
     Assert-True ((Control Recent).Children.Count -eq 0) 'history remains cleared'
     Press-Button (Control Change)
     Press-Button (Control Saved).Children[0].Children[0]
@@ -281,6 +363,11 @@ try {
     python -B (Join-Path $PSScriptRoot 'test_desktop_chat.py') $root
     if ($LASTEXITCODE) { throw 'Local chat test failed.' }
     'PASS combined search, highlights, offline folders, desktop documents, temporary and saved search, history, live changes, recovery and removal'
+} catch {
+    # Report the original failure even if cleanup fails afterwards.
+    Write-Host "FAILED: $_
+$($_.ScriptStackTrace)"
+    throw
 } finally {
     $window.Close()
     if ((Split-Path $work -Leaf) -match '^anyrag-test-[0-9a-f-]{36}$' -and

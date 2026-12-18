@@ -108,9 +108,13 @@
                   <TextBlock Foreground="#84E3BD" Text="Excel · .xlsx" Margin="18,0,0,0"/>
                   <TextBlock Foreground="#DFE8DE" Text="Text &amp; Markdown" Margin="18,0,0,0"/>
                 </WrapPanel>
+                <Grid Name="DropZone" Margin="0,0,0,12" MinHeight="54">
+                  <Rectangle Stroke="#3F7A73" StrokeThickness="1.5" StrokeDashArray="5 4" RadiusX="10" RadiusY="10"/>
+                  <TextBlock Margin="16,10" VerticalAlignment="Center" Foreground="#B2CECA" FontSize="14.5"><Run Foreground="#FFD487" FontWeight="SemiBold">Drag a folder here</Run> or anywhere on this window, or paste its path.</TextBlock>
+                </Grid>
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" Name="Browse" KeyboardNavigation.TabIndex="2" Background="#22534F" Margin="10,0,0,0" Content="Browse…"/>
-                  <TextBox Name="Folder" KeyboardNavigation.TabIndex="1" AutomationProperties.Name="Folder path" ToolTip="Paste a folder path or use Browse"/>
+                  <Button DockPanel.Dock="Right" Name="Browse" KeyboardNavigation.TabIndex="2" Background="#22534F" Margin="10,0,0,0" Content="Choose folder…"/>
+                  <TextBox Name="Folder" KeyboardNavigation.TabIndex="1" AutomationProperties.Name="Folder path" ToolTip="Paste a folder path or choose one"/>
                 </DockPanel>
                 <CheckBox Name="Keep" Foreground="#FFF3D7" VerticalContentAlignment="Center" FontWeight="SemiBold" KeyboardNavigation.TabIndex="3" Margin="0,16,0,4" Content="Save to my library"/>
                 <TextBlock Style="{StaticResource Hint}" Margin="19,0,0,13" Text="Keep a search copy and your last five searches on this PC. Check for changes while the folder is open."/>
@@ -130,7 +134,15 @@
               <Button Name="Change" KeyboardNavigation.TabIndex="1" Content="←   Home" HorizontalAlignment="Left" Padding="12,7"/>
               <Button Name="Refresh" DockPanel.Dock="Right" KeyboardNavigation.TabIndex="2" Content="↻   Refresh" Padding="12,7"/>
             </DockPanel>
-            <TextBlock Name="Title" FontSize="32" FontFamily="Georgia" Margin="0,18,0,6"/>
+            <DockPanel Margin="0,18,0,6">
+              <Border DockPanel.Dock="Right" VerticalAlignment="Center" Background="#0C2627" BorderBrush="#285053" BorderThickness="1" CornerRadius="10" Padding="3" Margin="12,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <Button Name="SearchMode" Content="⌕  Search" Padding="12,6" FontSize="14" AutomationProperties.Name="Search passages" Background="#FFD487" Foreground="#101E1E"/>
+                  <Button Name="BrowseMode" Content="▦  Browse" Padding="12,6" FontSize="14" Margin="3,0,0,0" AutomationProperties.Name="Browse documents" Background="Transparent"/>
+                </StackPanel>
+              </Border>
+              <TextBlock Name="Title" FontSize="32" FontFamily="Georgia" VerticalAlignment="Center"/>
+            </DockPanel>
             <TextBlock Name="Summary" Style="{StaticResource Hint}"/>
             <TextBlock AutomationProperties.LiveSetting="Polite" Name="Sync" Foreground="#85E2C7" FontSize="14" Margin="0,5,0,0"/>
             <Expander Name="Review" KeyboardNavigation.TabIndex="3" Header="Review skipped files" Foreground="#87DECB" Margin="0,8,0,0">
@@ -168,11 +180,11 @@
                 </StackPanel>
                 </Expander>
                 <ComboBox Name="Models" Padding="8,7" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.Name="Local model"/>
-                <TextBlock Name="Connection" Style="{StaticResource Hint}" Margin="0,7,0,0" Text="Only use a server you trust. Ask sends your question, up to two earlier questions and five excerpts to that server. It may log them."/>
+                <TextBlock Name="Connection" Style="{StaticResource Hint}" Margin="0,7,0,0" Text="Only use a server you trust. Ask sends your question, up to two earlier questions and answers, and up to eight excerpts with their file type and page or cell. File names and folder paths stay on this PC. The server may log what it receives."/>
               </StackPanel>
             </Border>
             <TextBlock Name="Tip" Margin="0,14,0,9"/>
-            <DockPanel>
+            <DockPanel Name="QueryRow">
               <Button Name="Ask" DockPanel.Dock="Right" Padding="14,9" Content="Ask" Margin="8,0,0,0" Visibility="Collapsed" Style="{StaticResource Primary}"/>
               <Button Name="Search" KeyboardNavigation.TabIndex="5" DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="10,0,0,0" Content="Search"/>
               <TextBox Name="Question" KeyboardNavigation.TabIndex="4" AutomationProperties.Name="Search words" MaxLength="512"/>
@@ -196,6 +208,16 @@
               <StackPanel Name="Turns"/>
             </StackPanel>
             <StackPanel Name="Hits" Margin="0,8,0,0"/>
+            <StackPanel Name="Browser" Visibility="Collapsed" Margin="0,14,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="380"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBox Name="NameFilter" MaxLength="256" Padding="12,8" FontSize="15" AutomationProperties.Name="Filter documents by file name"/>
+                <TextBlock Name="FilterHint" IsHitTestVisible="False" Text="Filter by file name" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="#6B8583" FontSize="15"/>
+                <TextBlock Name="BrowseCount" Grid.Column="1" VerticalAlignment="Center" Foreground="#89E1C9" FontSize="13" Margin="14,0,0,0" AutomationProperties.LiveSetting="Polite"/>
+              </Grid>
+              <StackPanel Name="Shelves" KeyboardNavigation.DirectionalNavigation="Contained"/>
+              <Button Name="More" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="14,8" Content="Show more"/>
+            </StackPanel>
               </StackPanel>
               <Border Name="Detail" Grid.Column="1" Visibility="Collapsed" Background="#FFF7E4" CornerRadius="12" Padding="18,16" Margin="16,12,0,0" VerticalAlignment="Top">
                 <StackPanel>
@@ -241,5 +263,15 @@
         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" FontSize="13" Name="Privacy" Text="Temporary by default. Your original files stay where they are."/>
       </StackPanel>
     </ScrollViewer>
+    <Border Name="DropLayer" Visibility="Collapsed" IsHitTestVisible="False" Background="#E0061215">
+      <Grid Margin="26">
+        <Rectangle Stroke="#FFD487" StrokeThickness="3" StrokeDashArray="6 4" RadiusX="18" RadiusY="18"/>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="30">
+          <TextBlock Text="⤓" FontSize="54" Foreground="#FFD487" HorizontalAlignment="Center"/>
+          <TextBlock Name="DropText" FontFamily="Georgia" FontSize="28" TextAlignment="Center" Margin="0,6,0,0"/>
+          <TextBlock Name="DropNote" Foreground="#B2CECA" FontSize="15" TextAlignment="Center" Margin="0,8,0,0"/>
+        </StackPanel>
+      </Grid>
+    </Border>
   </Grid>
 </Window>
