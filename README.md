@@ -35,7 +35,7 @@ If somebody changes the agreement and you sync the folder, AnyRAG retires the ol
 
 ### On Windows
 
-1. [Download AnyRAG for Windows x64](https://github.com/skigsy/AnyRAG/releases/download/v1.8.0/rust-rag-1.8.0-windows-x64.zip). Right-click the ZIP, choose **Extract All**, then double-click **AnyRAG.exe** inside the extracted folder.
+1. [Download AnyRAG for Windows x64](https://github.com/skigsy/AnyRAG/releases/download/v1.8.1/rust-rag-1.8.1-windows-x64.zip). Right-click the ZIP, choose **Extract All**, then double-click **AnyRAG.exe** inside the extracted folder.
 2. Choose **Try sample notes** and click **Search**. Open **venue.md** to see which deadline applies.
 3. Go **Home**, then drag a folder onto the window or click **Choose folder…**. It can include PDFs with selectable text, Word documents (.docx), Excel workbooks (.xlsx), text files and Markdown notes.
 4. Click **Read this folder**. Search for a name or phrase you remember. Open a result to see where it came from, down to the page, paragraph or spreadsheet cell.
@@ -46,7 +46,7 @@ If somebody changes the agreement and you sync the folder, AnyRAG retires the ol
 
 Leave the box unchecked for a one-time search. Both modes work offline. [See how to clear history or forget a folder](docs/setup.md#your-library).
 
-[**Linux walkthrough**](docs/setup.md#try-personal-search-in-the-linux-image) · [**Command-line setup**](docs/setup.md#search-your-own-files) · [**Build from source**](docs/setup.md#install-from-this-repository) · [**All v1.8.0 downloads**](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.0)
+[**Linux walkthrough**](docs/setup.md#try-personal-search-in-the-linux-image) · [**Command-line setup**](docs/setup.md#search-your-own-files) · [**Build from source**](docs/setup.md#install-from-this-repository) · [**All v1.8.1 downloads**](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.1)
 
 ### Which folder was it in?
 

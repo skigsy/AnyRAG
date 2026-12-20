@@ -74,7 +74,7 @@ public sealed partial class FirstSearch
         Models.Items.Clear();
         Show("Models", false);
         Show("Ask", false);
-        ActionButton("ChatToggle").Content = "✧   Local chat";
+        ActionButton("ChatToggle").Content = IconLabel("Local chat", "IconChat", true);
         ClearConversation();
     }
 
@@ -128,7 +128,7 @@ public sealed partial class FirstSearch
             }
             Show("Models", true);
             Models.SelectedIndex = 0;
-            ActionButton("ChatToggle").Content = "●   Local model";
+            ActionButton("ChatToggle").Content = IconLabel("Local model", "IconDot", true, "LiveDot");
             if (Models.Items.Count == 1) Show("Setup", false);
         });
     }
@@ -372,7 +372,7 @@ public sealed partial class FirstSearch
         } else card.Children.Add(AnswerText(answer));
         foreach (int id in ids) {
             var hit = sources[id];
-            var button = new Button { Content = new TextBlock { Text = "[" + (id + 1) + "]   " + Caption(hit) + "   ↗" },
+            var button = new Button { Content = IconLabel("[" + (id + 1) + "]   " + Caption(hit), "IconOpen"),
                 ToolTip = hit.path, Margin = new Thickness(0,5,0,0), HorizontalAlignment = HorizontalAlignment.Left };
             System.Windows.Automation.AutomationProperties.SetName(button, "Open source " + (id + 1) + ", " + Caption(hit));
             button.Click += (s,e) => Open(hit, button);

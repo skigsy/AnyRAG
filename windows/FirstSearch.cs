@@ -44,6 +44,19 @@ public sealed partial class FirstSearch : IDisposable
     StackPanel Hits => Get<StackPanel>("Hits");
     void Show(string id, bool on) => Get<FrameworkElement>(id).Visibility = on ? Visibility.Visible : Visibility.Collapsed;
 
+    // Text with a line icon from the window's icon set. The icon takes the text colour.
+    TextBlock IconLabel(string text, string icon, bool before = false, string style = "Icon")
+    {
+        // Setting Text first keeps it as the plain label for automation and tests.
+        var label = new TextBlock { Text = text };
+        var shape = new System.Windows.Shapes.Path { Style = (Style)window.Resources[style], Data = (Geometry)window.Resources[icon],
+            Margin = before ? new Thickness(0,0,9,0) : new Thickness(12,0,0,0) };
+        var slot = new System.Windows.Documents.InlineUIContainer(shape) { BaselineAlignment = BaselineAlignment.Center };
+        if (before) label.Inlines.InsertBefore(label.Inlines.FirstInline, slot);
+        else label.Inlines.Add(slot);
+        return label;
+    }
+
     [STAThread]
     public static void Main()
     {
@@ -242,14 +255,16 @@ public sealed partial class FirstSearch : IDisposable
                 ActionButton("CancelForget").BringIntoView();
             };
             row.Children.Add(forget);
-            var browse = new Button { Content = "▦   Browse", Padding = new Thickness(12,9,12,9), Margin = new Thickness(8,0,0,0),
+            var browse = new Button { Content = IconLabel("Browse", "IconGrid", true), Padding = new Thickness(12,9,12,9), Margin = new Thickness(8,0,0,0),
                 VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(browse, Dock.Right);
             System.Windows.Automation.AutomationProperties.SetName(browse, "Browse documents in " + item.Folder);
             browse.Click += (s,e) => { openBrowse = true; Start(false, item); };
             row.Children.Add(browse);
             var card = new StackPanel();
-            card.Children.Add(new TextBlock { Text = Path.GetFileName(item.Folder) + "    →", Foreground = Brushes.Wheat });
+            var name = IconLabel(Path.GetFileName(item.Folder), "IconNext");
+            name.Foreground = Brushes.Wheat;
+            card.Children.Add(name);
             card.Children.Add(new TextBlock { Text = item.Folder, FontWeight = FontWeights.Normal,
                 FontSize = 14, Margin = new Thickness(0,3,0,3) });
             bool typed = item.Types != null && item.Types.Sum() > 0;

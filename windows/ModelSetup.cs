@@ -217,7 +217,7 @@ public sealed partial class FirstSearch
                 }
                 Models.Items.Add("Qwen3-4B");
                 Models.SelectedIndex = 0;
-                ActionButton("ChatToggle").Content = "●   Local model";
+                ActionButton("ChatToggle").Content = IconLabel("Local model", "IconDot", true, "LiveDot");
                 Show("Setup", false);
             } catch (Exception error) {
                 StopOwned();

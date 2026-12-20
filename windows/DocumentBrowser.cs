@@ -198,7 +198,7 @@ public sealed partial class FirstSearch
 
     FrameworkElement FolderHeader(LibraryStore.Entry entry, int total)
     {
-        var open = new Button { Content = "Open folder   →", Padding = new Thickness(10,5,10,5), FontSize = 13 };
+        var open = new Button { Content = IconLabel("Open folder", "IconNext"), Padding = new Thickness(10,5,10,5), FontSize = 13 };
         AutomationProperties.SetName(open, "Open " + entry.Folder);
         DockPanel.SetDock(open, Dock.Right);
         open.Click += (s,e) => {

@@ -162,7 +162,9 @@ public sealed partial class FirstSearch
             }
             foreach (var hit in matches) {
                 var card = new StackPanel();
-                card.Children.Add(new TextBlock { Text = Caption(hit) + "   ↗", Foreground = Brushes.Wheat });
+                var title = IconLabel(Caption(hit), "IconOpen");
+                title.Foreground = Brushes.Wheat;
+                card.Children.Add(title);
                 card.Children.Add(Snippet(hit.text, words));
                 var button = new Button { Content = card, ToolTip = hit.path, Margin = new Thickness(0,10,0,0),
                     HorizontalContentAlignment = HorizontalAlignment.Stretch };
