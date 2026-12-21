@@ -180,6 +180,8 @@
     "windows/ModelSetup.cs",
     "windows/DocumentReader.cs",
     "windows/DocumentBrowser.cs",
-    "windows/PdfPageView.cs"
+    "windows/PdfPageView.cs",
+    "windows/WindowsShell.cs",
+    "windows/AnyRAG.ico"
   ]
 }

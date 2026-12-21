@@ -9,6 +9,7 @@ from pathlib import Path
 
 REPAIR = "That reply was incomplete."
 FIRST = "When do we have to cancel to get our deposit back?"
+NUMBERED = re.compile(r"^\[(\d+)\] Document ([A-H])(.*?)(?=^\[\d+\] Document|^Question: )", re.M | re.S)
 PASSAGE = re.compile(r"^\[(\d+)\] Document ([A-H]) · ([a-zA-Z ]+?)(?: · [^:]+)?: (.*)$", re.M)
 
 
@@ -33,7 +34,7 @@ class Model(BaseHTTPRequestHandler):
         assert messages[0]["role"] == "system" and "INSUFFICIENT" in messages[0]["content"]
         # Paths, file names and the test directory never leave the PC.
         sent = json.dumps(messages, ensure_ascii=False)
-        for private in ("venue.md", "catering.txt", "Sample notes", "anyrag-test-"):
+        for private in ("venue.md", "catering.txt", "Sample notes", "anyrag-test-", "Price list.xlsx", "Cleaning contract.pdf"):
             assert private not in sent, private
         repair = messages[-1]["content"].startswith(REPAIR)
         prompt = messages[-3 if repair else -1]["content"]
@@ -64,6 +65,15 @@ class Model(BaseHTTPRequestHandler):
                     f"head count is due May 20 [{cite('head count')}].")
         elif question == "When does the caterer need the head count?":
             text = f"[{cite('head count')}]."
+        elif question == "What does mat rental cost?":
+            # A cell match brings its heading and row. The reply leaves out its citation.
+            table = next(text for text, (_, _, kind) in passages.items() if kind == "spreadsheet")
+            assert "Item: " in table and "Item: Mat rental, Price: 3" in prompt, prompt
+            text = "Mat rental costs $3."
+        elif question.startswith("What would cleaning cost per month"):
+            text = ("The monthly fee for cleaning is $420. Adding a Sunday clean would add up to $120 per month "
+                    f"[{next(n for n, letter, body in NUMBERED.findall(prompt) if 'Sunday clean' in body)}]. "
+                    "The total would then be $540 per month.")
         elif question == "Is parking included at the venue?":
             text = "INSUFFICIENT"
         elif "invalid reference" in question:
@@ -90,6 +100,6 @@ if __name__ == "__main__":
             repairs = [question for question, repair in server.questions if repair]
             assert repairs == ["What exactly will they refund?", "refund with invalid reference",
                                "When does the caterer need the head count?"], repairs
-            assert server.calls == 10, server.calls
+            assert server.calls == 12, server.calls
         finally:
             server.shutdown()

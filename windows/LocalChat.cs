@@ -162,18 +162,22 @@ public sealed partial class FirstSearch
                 return;
             }
             // Send only text that still matches the saved revision.
-            foreach (var hit in sources) await Reopen(hit);
+            foreach (var hit in sources) {
+                if (SheetName(hit) == null) await Reopen(hit);
+                else await ReadTable(hit);
+            }
             var messages = Conversation(question, sources);
-            string answer = await Complete(messages);
+            int[] linked;
+            string answer = LinkFacts(await Complete(messages), question, sources, out linked);
             var verdict = Judge(answer, sources.Length);
             Func<Verdict,string,bool> named = (v, a) => v == Verdict.Incomplete && Cited(a, sources.Length).Length > 0;
             if (verdict == Verdict.Incomplete || verdict == Verdict.Invalid) {
                 string first = answer;
                 var firstVerdict = verdict;
-                answer = await Complete(messages.Concat(new[] {
+                answer = LinkFacts(await Complete(messages.Concat(new[] {
                     new Message { role = "assistant", content = first },
                     new Message { role = "user", content = Repair }
-                }).ToArray());
+                }).ToArray()), question, sources, out linked);
                 verdict = Judge(answer, sources.Length);
                 // A citation alone still names the supporting passage. Keep it if the retry is no better.
                 if (verdict != Verdict.Answer && verdict != Verdict.Insufficient && !named(verdict, answer) &&
@@ -196,9 +200,11 @@ public sealed partial class FirstSearch
                 return;
             }
             var ids = Cited(answer, sources.Length);
+            // Open a table citation at the cell the answer used.
+            foreach (int id in ids) sources[id] = Pinpoint(sources[id], answer, question);
             history.Add(new Turn { question = question, answer = answer, cited = ids.Select(i => sources[i]).ToArray() });
             if (history.Count > HistoryTurns) history.RemoveAt(0);
-            AddTurn(question, answer, sources, ids, quoted ? "quoted" : "answer");
+            AddTurn(question, answer, sources, ids, quoted ? "quoted" : "answer", quoted ? new int[0] : linked);
             Box("Question").Clear();
             Label("Tip").Text = "Ask a follow-up. Models can make mistakes, so check the source.";
         });
@@ -217,16 +223,20 @@ public sealed partial class FirstSearch
             if (i < direct.Length) candidates.Add(direct[i]);
             if (i < related.Length) candidates.Add(related[i]);
         }
+        // Cells are indexed one by one. Matches in the same sheet become one table passage.
+        foreach (var sheet in candidates.Where(h => SheetName(h) != null).GroupBy(PassageKey).ToArray())
+            sheet.First().peers = sheet.GroupBy(h => h.chunk_id).Select(g => g.First()).ToArray();
         return Diverse(candidates, MaxSources);
     }
 
     static string DocumentKey(Hit hit) => (hit.library?.DirectoryPath ?? "") + "|" + hit.path;
+    static string PassageKey(Hit hit) => DocumentKey(hit) + "|" + (SheetName(hit) ?? hit.chunk_id);
 
     // Allow two passages per document first so a strong file cannot crowd out a second
     // document the answer needs. Fill any remaining places in the original order.
     static Hit[] Diverse(IEnumerable<Hit> candidates, int max)
     {
-        var unique = candidates.GroupBy(h => DocumentKey(h) + "|" + h.chunk_id).Select(g => g.First()).ToList();
+        var unique = candidates.GroupBy(PassageKey).Select(g => g.First()).ToList();
         var chosen = new List<Hit>();
         var perDocument = new Dictionary<string,int>();
         foreach (var hit in unique) {
@@ -254,9 +264,11 @@ public sealed partial class FirstSearch
         }
     }
 
-    static string Excerpt(string text)
+    // Keep line breaks, because schedules and lists lose their meaning without them. Later lines are
+    // indented, so text in a file can never start a line that looks like another numbered passage.
+    internal static string Excerpt(string text)
     {
-        string flat = Regex.Replace(text, @"\s+", " ").Trim();
+        string flat = Regex.Replace(Regex.Replace(text.Trim(), @"[^\S\r\n]+", " "), @"\s*[\r\n]\s*", "\n    ");
         int size = Math.Min(flat.Length, PassageChars);
         if (size > 0 && size < flat.Length && Char.IsHighSurrogate(flat[size - 1])) size--;
         return flat.Substring(0, size) + (size < flat.Length ? " …" : "");
@@ -277,10 +289,10 @@ public sealed partial class FirstSearch
             var hit = sources[i];
             string key = DocumentKey(hit);
             if (!letters.ContainsKey(key)) letters[key] = (char)('A' + letters.Count);
-            string location = Location(hit);
+            string location = hit.table == null ? Location(hit) : SheetName(hit).Substring(6);
             prompt.Append("[" + (i + 1) + "] Document " + letters[key] + " · " + KindName(hit.path) +
                 (location == "" ? "" : " · " + location) + ": ");
-            prompt.AppendLine(Excerpt(hit.text));
+            prompt.AppendLine(Excerpt(hit.table ?? hit.text));
         }
         prompt.Append("\nQuestion: " + question);
         messages.Add(new Message { role = "user", content = prompt.ToString() });
@@ -347,6 +359,126 @@ public sealed partial class FirstSearch
         return String.Join(" ", parts);
     }
 
+    static string SheetName(Hit hit)
+    {
+        var cell = Regex.Match(hit.anchor ?? "", @"^(sheet:.*)![A-Z]+\d+$", RegexOptions.Singleline);
+        return cell.Success ? cell.Groups[1].Value : null;
+    }
+
+    static int Row(Hit cell) => Int32.Parse(Regex.Match(cell.anchor, @"\d+$").Value);
+    static string Column(Hit cell) => Regex.Match(cell.anchor, @"([A-Z]+)\d+$").Groups[1].Value;
+
+    // One cell says little by itself. Read the matching rows with their neighbours and the
+    // sheet's first row, so the model sees which item and heading each value belongs to.
+    async Task ReadTable(Hit hit)
+    {
+        string sheet = SheetName(hit);
+        var sections = new SortedDictionary<int,Hit[]>();
+        var wanted = new SortedSet<int> { 1 };
+        int last = 0;
+        foreach (var peer in (hit.peers ?? new[] { hit }).Take(4)) {
+            var part = await Section(peer, 0);
+            sections[part.section] = part.items;
+            last = part.sections;
+            for (int n = part.section - 1; n <= part.section + 1; n++) wanted.Add(n);
+        }
+        if (last <= 6) wanted.UnionWith(Enumerable.Range(1, last));
+        foreach (int n in wanted.Where(n => n >= 1 && n <= last && !sections.ContainsKey(n)).ToArray())
+            sections[n] = (await Section(hit, n)).items;
+        // A row cut off at the edge of what was read would pair values with the wrong items.
+        var partial = new HashSet<string>();
+        foreach (var section in sections) {
+            if (section.Key > 1 && !sections.ContainsKey(section.Key - 1)) partial.Add(RowKey(section.Value.First()));
+            if (section.Key < last && !sections.ContainsKey(section.Key + 1)) partial.Add(RowKey(section.Value.Last()));
+        }
+        var found = new HashSet<string>((hit.peers ?? new[] { hit }).Take(4).Select(RowKey));
+        var rows = sections.Values.SelectMany(items => items).Where(c => SheetName(c) == sheet).GroupBy(Row).OrderBy(r => r.Key)
+            .Where(r => found.Contains(RowKey(r.First())) || !partial.Contains(RowKey(r.First()))).ToArray();
+        var head = rows.FirstOrDefault(r => r.Key == 1 && r.Count() > 1 && !r.Any(c => Regex.IsMatch(c.text, @"^\W*\d")));
+        var names = head == null ? new Dictionary<string,string>() : head.ToDictionary(Column, c => c.text.Trim());
+        Func<IGrouping<int,Hit>,string> line = row => String.Join(", ", row.Select(c => {
+            string name;
+            return (names.TryGetValue(Column(c), out name) ? name + ": " : "") + Regex.Replace(c.text, @"\s+", " ").Trim();
+        }));
+        int room = PassageChars;
+        var kept = new List<IGrouping<int,Hit>>();
+        foreach (var row in rows.Where(r => r != head).OrderByDescending(r => found.Contains(RowKey(r.First())))) {
+            room -= line(row).Length + 2;
+            if (room < 0 && kept.Count > 0) break;
+            kept.Add(row);
+        }
+        if (kept.Count == 0) { hit.table = null; return; }
+        hit.cells = kept.OrderBy(r => r.Key).SelectMany(r => r).ToArray();
+        foreach (var cell in hit.cells) cell.library = hit.library;
+        hit.table = String.Join(";\n", kept.OrderBy(r => r.Key).Select(line));
+    }
+
+    static string RowKey(Hit cell) => SheetName(cell) + "!" + Row(cell);
+
+    internal static Hit Pinpoint(Hit hit, string answer, string question)
+    {
+        if (hit.cells == null) return hit;
+        var said = Terms(Regex.Replace(answer, @"\[\d{1,2}\]", " "));
+        var asked = Terms(question);
+        Func<Hit,int> score = cell => Terms(cell.text).Sum(t => (said.Contains(t) ? Char.IsDigit(t[0]) ? 3 : 2 : 0) + (asked.Contains(t) ? 1 : 0));
+        var row = hit.cells.GroupBy(Row).OrderByDescending(r => r.Sum(score)).ThenBy(r => r.Key).First();
+        return row.OrderByDescending(c => Terms(c.text).Any(t => Char.IsDigit(t[0]) && said.Contains(t))).ThenByDescending(score).First();
+    }
+
+    static readonly Dictionary<string,string> NumberWords = ("zero one two three four five six seven eight nine ten eleven twelve")
+        .Split(' ').Select((word, n) => new { word, n }).Concat(new[] { new { word = "fifteen", n = 15 }, new { word = "twenty", n = 20 },
+            new { word = "thirty", n = 30 }, new { word = "forty", n = 40 }, new { word = "sixty", n = 60 }, new { word = "ninety", n = 90 } })
+        .ToDictionary(x => x.word, x => x.n.ToString());
+
+    // Words and figures to compare. $1,850.00 and 1850 match, as do nine and 9.
+    internal static HashSet<string> Terms(string text)
+    {
+        var terms = new HashSet<string>();
+        foreach (Match m in Regex.Matches(text.ToLowerInvariant(), @"\d[\d,]*(?:\.\d+)?|\p{L}+")) {
+            string word = m.Value, number;
+            if (Char.IsDigit(word[0])) {
+                word = word.Replace(",", "");
+                terms.Add(word.Contains(".") ? word.TrimEnd('0').TrimEnd('.') : word);
+            } else if (NumberWords.TryGetValue(word, out number)) terms.Add(number);
+            else if (word.Length > 2 && !Common.Contains(word))
+                terms.Add(word.Length > 3 && word.EndsWith("s") && !word.EndsWith("ss") ? word.Substring(0, word.Length - 1) : word);
+        }
+        return terms;
+    }
+
+    // Small models sometimes state a figure and leave out where it came from. Find figures the
+    // sentence's own citations do not contain, and cite the passage that has the same figure
+    // alongside at least one of the same words. Anything that cannot be matched stays uncited.
+    internal static string LinkFacts(string answer, string question, Hit[] sources, out int[] linked)
+    {
+        var added = new List<int>();
+        linked = new int[0];
+        if (Regex.IsMatch(answer, @"\bINSUFFICIENT\b")) return answer;
+        var asked = Terms(question);
+        var lines = sources.Select(h => Regex.Split(h.table ?? h.text, @"\n|(?<=[.!?])\s+").Select(Terms).ToArray()).ToArray();
+        var parts = Regex.Split(answer, @"(?<=[.!?](?:\s*\[\d{1,2}\])*)\s+(?![\s\[])");
+        for (int i = 0; i < parts.Length; i++) {
+            var cited = Cited(parts[i], sources.Length).ToList();
+            var said = Terms(Regex.Replace(parts[i], @"\[\d{1,2}\]", " "));
+            var open = new HashSet<string>(said.Where(t => Char.IsDigit(t[0]) && !asked.Contains(t) &&
+                !cited.Any(id => lines[id].Any(l => l.Contains(t)))));
+            while (open.Count > 0) {
+                var best = Enumerable.Range(0, sources.Length).Where(id => !cited.Contains(id)).SelectMany(id => lines[id].Select(l => new {
+                    id, figures = open.Count(l.Contains), words = said.Count(t => !Char.IsDigit(t[0]) && l.Contains(t)) }))
+                    .Where(x => x.figures > 0 && x.words > 0).OrderByDescending(x => x.figures).ThenByDescending(x => x.words).ThenBy(x => x.id).FirstOrDefault();
+                if (best == null) break;
+                cited.Add(best.id);
+                added.Add(best.id);
+                open.RemoveWhere(t => lines[best.id].Any(l => l.Contains(t)));
+                string mark = "[" + (best.id + 1) + "]";
+                parts[i] = Regex.IsMatch(parts[i], @"[.!?]$") ? parts[i].Substring(0, parts[i].Length - 1) + " " + mark + parts[i].Substring(parts[i].Length - 1) :
+                    parts[i] + " " + mark;
+            }
+        }
+        linked = added.Distinct().ToArray();
+        return String.Join(" ", parts);
+    }
+
     static TextBlock AnswerText(string answer)
     {
         var block = new TextBlock { Margin = new Thickness(0,6,0,5), FontSize = 20, FontFamily = new FontFamily("Georgia") };
@@ -361,7 +493,7 @@ public sealed partial class FirstSearch
         return block;
     }
 
-    void AddTurn(string question, string answer, Hit[] sources, int[] ids, string kind)
+    void AddTurn(string question, string answer, Hit[] sources, int[] ids, string kind, int[] linked = null)
     {
         var card = new StackPanel { Margin = new Thickness(0,10,0,12), Tag = kind };
         card.Children.Add(new TextBlock { Text = question, Foreground = Brushes.Wheat, FontWeight = FontWeights.SemiBold });
@@ -380,6 +512,9 @@ public sealed partial class FirstSearch
         }
         if (kind == "quoted") card.Children.Add(new TextBlock { FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(178, 206, 202)),
             Margin = new Thickness(0,8,0,0), Text = "The model only named a source, so AnyRAG quoted the closest sentence from it." });
+        if (linked != null && linked.Length > 0) card.Children.Add(new TextBlock { FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(178, 206, 202)),
+            Margin = new Thickness(0,8,0,0), Text = "AnyRAG added " + String.Join(" ", linked.OrderBy(n => n).Select(n => "[" + (n + 1) + "]")) +
+                " by matching figures in the answer to your files." });
         var tile = new Border {
             Background = new SolidColorBrush(Color.FromRgb(15, 43, 44)),
             BorderBrush = new SolidColorBrush(answer == null ? Color.FromRgb(255, 212, 135) : Color.FromRgb(97, 204, 179)),

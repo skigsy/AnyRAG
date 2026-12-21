@@ -12,7 +12,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
-using Forms = System.Windows.Forms;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
@@ -21,7 +20,7 @@ public sealed partial class FirstSearch : IDisposable
     public sealed class Source { public string path, status; }
     public sealed class Review { public Source[] source_review; public bool inventory_complete, sync_blocked; public int updated_sources, unchanged_sources, removed_sources, deferred_sources; }
     public sealed class Coverage { public int matched_terms; }
-    public sealed class Hit { public Coverage content_coverage; internal LibraryStore.Entry library; internal int position; public string chunk_id, revision, path, text, anchor, source_hash; public int? page; public int start, end; }
+    public sealed class Hit { public Coverage content_coverage; internal LibraryStore.Entry library; internal int position; internal Hit[] peers, cells; internal string table; public string chunk_id, revision, path, text, anchor, source_hash; public int? page; public int start, end; }
     public sealed class Matches { public Hit[] evidence; }
     public sealed class Citation { public Hit evidence; }
     readonly Window window;
@@ -62,7 +61,7 @@ public sealed partial class FirstSearch : IDisposable
     {
         var app = new Application();
         var home = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (String.IsNullOrEmpty(home)) { MessageBox.Show("AnyRAG needs a local Windows user folder."); return; }
+        if (String.IsNullOrEmpty(home)) { Notice("AnyRAG needs a local Windows user folder."); return; }
         app.Run(Create(Path.Combine(home, "AnyRAG")));
     }
 
@@ -80,6 +79,7 @@ public sealed partial class FirstSearch : IDisposable
         using (var stream = assembly.GetManifestResourceStream("FirstSearch.xaml"))
             window = (Window)XamlReader.Load(stream);
         window.DataContext = this;
+        DarkTitle(window);
         window.ContentRendered += (s,e) => Box("Folder").Focus();
         window.Width = Math.Min(window.Width, SystemParameters.WorkArea.Width);
         window.Height = Math.Min(window.Height, SystemParameters.WorkArea.Height);
@@ -89,18 +89,14 @@ public sealed partial class FirstSearch : IDisposable
                 closing = true;
                 e.Cancel = true;
                 Label("Message").Text = "Finishing the current step…";
-            }
+            } else Dispose(); // Any cleanup warning needs the app still running.
         };
         window.Closed += (s, e) => Dispose();
         ActionButton("Browse").Click += (s, e) => {
-            using (var picker = new Forms.FolderBrowserDialog {
-                Description = "Choose a folder to search", ShowNewFolderButton = false
-            }) {
-                if (picker.ShowDialog() == Forms.DialogResult.OK) {
-                    Box("Folder").Text = picker.SelectedPath;
-                    ActionButton("Start").Focus();
-                }
-            }
+            string picked = PickFolder(window);
+            if (picked == null) return;
+            Box("Folder").Text = picked;
+            ActionButton("Start").Focus();
         };
         ActionButton("Sample").Click += (s,e) => Start(true);
         ActionButton("Start").Click += (s,e) => Start(false);
@@ -492,7 +488,7 @@ public sealed partial class FirstSearch : IDisposable
                 if (Directory.Exists(session)) Directory.Delete(session);
             }
         } catch (Exception) {
-            MessageBox.Show("Couldn’t clear the temporary copy. Check this folder after closing AnyRAG:\n" + session);
+            Notice("Couldn’t clear the temporary copy. Check this folder after closing AnyRAG:\n" + session);
         }
         session = null;
         current = null;

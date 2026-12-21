@@ -26,7 +26,7 @@ function Press($button) {
 }
 $results = [Collections.Generic.List[object]]::new()
 try {
-    foreach ($name in 'Apartment', 'Studio') {
+    foreach ($name in $cases.Keys) {
         if ((Control Library).Visibility -eq 'Visible') { Press (Control Change) }
         (Control Folder).Text = Join-Path $work $name
         Press (Control Start)
@@ -60,7 +60,8 @@ try {
                     $passed = $kind -in 'insufficient', 'none' -or
                         $answer -match "(?i)\b(no|not|doesn't|does not|isn't|cannot|can't|unable|don't)\b"
                 } else {
-                    $facts = @($case.facts | Where-Object { $answer -notmatch $_ }).Count -eq 0
+                    $stated = $answer -replace '\[\d+\]'
+                    $facts = @($case.facts | Where-Object { $stated -notmatch $_ }).Count -eq 0
                     $sources = @($case.files | Where-Object { $cited -notcontains $_ }).Count -eq 0
                     $passed = $kind -in 'answer', 'quoted' -and $facts -and $sources
                 }
@@ -73,10 +74,15 @@ try {
         }
     }
     $answerable = @($results | Where-Object { $_.facts -ne $null })
+    $byFolder = [ordered]@{}
+    foreach ($group in $results | Group-Object { $_.collection }) {
+        $byFolder[$group.Name] = '{0} of {1}' -f @($group.Group | Where-Object passed).Count, $group.Count
+    }
     $summary = [ordered]@{
         label = $Label; model = $model; passed = @($results | Where-Object passed).Count; total = $results.Count
         answered = @($answerable | Where-Object { $_.kind -in 'answer', 'quoted' }).Count; answerable = $answerable.Count
         declined_correctly = @($results | Where-Object { $_.facts -eq $null -and $_.passed }).Count
+        by_folder = $byFolder
         median_seconds = ($results | ForEach-Object seconds | Sort-Object)[[int][Math]::Floor($results.Count / 2)]
     }
     [ordered]@{ summary = $summary; results = $results } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $Output -Encoding utf8NoBOM

@@ -93,6 +93,129 @@ STUDIO = {
     ),
 }
 
+WEDDING = {
+    "Venue contract.pdf": [
+        ["Venue rental agreement",
+         "Larkspur Barn is reserved for Saturday, September 18, 2027.",
+         "The rental fee is $6,200, with a $1,500 deposit due at signing.",
+         "The balance is due 45 days before the event.",
+         "The barn holds up to 140 seated guests.",
+         "Music must end by 10 pm."],
+        ["Cancellation",
+         "Cancelling more than 120 days before the event forfeits only the deposit.",
+         "Cancelling later than that forfeits the full rental fee."],
+    ],
+    "Catering quote.docx": [
+        "Juniper Table catering quote.",
+        "The plated dinner costs $68 per guest.",
+        "A late-night snack station costs a flat $450.",
+        "The final guest count is due 14 days before the event.",
+        "Vegetarian and gluten-free plates are available at no extra charge.",
+    ],
+    "Budget.xlsx": [
+        ["Category", "Budget"],
+        ["Venue", 6500],
+        ["Catering", 9000],
+        ["Flowers", 1800],
+        ["Photography", 3200],
+        ["Music", 1400],
+    ],
+    "Vendor emails.md": (
+        "# Vendor emails\n"
+        "\n"
+        "- March 3: The photographer, Ines Holm, quoted $2,950 for eight hours.\n"
+        "- March 9: The florist quoted $2,100 for the arrangements.\n"
+        "- March 15: The band, Copper Lantern, wants $1,600 and needs a 30 minute break.\n"
+        "- March 20: Larkspur Barn said chairs are included but linens are $12 per table.\n"
+    ),
+    "Guest notes.txt": (
+        "We expect 110 guests, including 12 children.\n"
+        "Nine guests asked for vegetarian plates.\n"
+        "Two guests need step-free access.\n"
+        "The hotel block at the Mill Inn is held until August 1.\n"
+    ),
+}
+
+CAFE = {
+    "Lease summary.pdf": [
+        ["Cafe lease summary",
+         "The cafe rents the corner unit at 9 Quay Street for $3,400 a month.",
+         "The lease ends on March 31, 2028.",
+         "The tenant pays for repairs under $500; the landlord pays for larger repairs.",
+         "Outdoor seating is allowed from April through October."],
+    ],
+    "Food safety policy.docx": [
+        "Refrigerators must stay at or below 40 degrees Fahrenheit.",
+        "Milk must be discarded two hours after leaving the refrigerator.",
+        "Every employee must renew a food handler card every three years.",
+        "Allergen labels are required on all pastries.",
+    ],
+    "Supplier prices.xlsx": [
+        ["Item", "Supplier", "Price"],
+        ["Espresso beans 5 lb", "Northline", 62],
+        ["Oat milk case", "Fenway Dairy", 38],
+        ["Whole milk case", "Fenway Dairy", 24],
+        ["Paper cups 1000", "Packwell", 85],
+    ],
+    "Staff meeting.md": (
+        "## Staff meeting, May 6\n"
+        "\n"
+        "- Northline is raising the espresso bean price to $68 on June 1.\n"
+        "- The dishwasher repair was quoted at $640.\n"
+        "- Owen's food handler card was issued in May 2024.\n"
+        "- Move the opening time from 7 am to 6:30 am on weekdays starting June 15.\n"
+        "- We use about ten bags of espresso beans a month.\n"
+    ),
+    "Opening checklist.txt": (
+        "Unlock the front door at 7 am on weekdays and 8 am on weekends.\n"
+        "Check the refrigerator log before using any milk.\n"
+        "Count the cash drawer to $200.\n"
+        "Put out the pastry labels.\n"
+    ),
+}
+
+SOCCER = {
+    "League rules.pdf": [
+        ["Riverside youth soccer rules",
+         "Each team may roster up to 16 players.",
+         "Games are two halves of 30 minutes.",
+         "A team needs at least 7 players to start a game.",
+         "A player who receives a red card misses the next game."],
+        ["Fees and refunds",
+         "The registration fee is $95 per player.",
+         "Refunds are available until two weeks before the first game.",
+         "A $15 processing charge is kept from every refund."],
+    ],
+    "Coach handbook.docx": [
+        "Coaches must complete a background check every two years.",
+        "Practice is cancelled when lightning is seen, and may resume 30 minutes after the last strike.",
+        "Every coach must carry the medical forms to each game.",
+        "Report an injury to the league office within 24 hours.",
+    ],
+    "Season schedule.xlsx": [
+        ["Date", "Opponent", "Field"],
+        ["September 12", "Falcons", "Field 2"],
+        ["September 19", "Comets", "Field 5"],
+        ["September 26", "Otters", "Field 2"],
+        ["October 3", "Falcons", "Field 1"],
+    ],
+    "Team notes.md": (
+        "# Team notes\n"
+        "\n"
+        "- We have 13 players registered so far.\n"
+        "- Maya received a red card in the September 12 game.\n"
+        "- Uniforms cost $32 each and are not part of the registration fee.\n"
+        "- Coach Tomas passed his background check in August 2025.\n"
+        "- Field 5 has no restrooms, so bring water.\n"
+    ),
+    "Snack list.txt": (
+        "September 12: the Patel family brings oranges.\n"
+        "September 19: the Nguyen family brings granola bars.\n"
+        "September 26: the Brooks family brings apples.\n"
+        "No peanuts, because one player has an allergy.\n"
+    ),
+}
+
 # Each conversation keeps its history. Every pattern must appear in the answer, and
 # every listed file must be cited. "decline" expects no invented answer.
 CASES = {
@@ -132,6 +255,105 @@ CASES = {
              "facts": [r"540"], "files": ["Cleaning contract.pdf", "Planning meeting notes.md"]},
             {"ask": "Who teaches the Saturday class?", "facts": [r"Lee"], "files": ["Instructor schedule.txt"]},
             {"ask": "What is the studio Wi-Fi password?", "decline": True},
+        ],
+    ],
+    "Wedding": [
+        [
+            {"ask": "What would the plated dinner cost for everyone we expect?",
+             "facts": [r"7,?480"], "files": ["Catering quote.docx", "Guest notes.txt"]},
+            {"ask": "Is the photographer's quote within our budget?",
+             "facts": [r"2,?950", r"3,?200"], "files": ["Vendor emails.md", "Budget.xlsx"]},
+            {"ask": "How far over budget is the florist?",
+             "facts": [r"\b300\b"], "files": ["Vendor emails.md", "Budget.xlsx"]},
+        ],
+        [
+            {"ask": "Will all of our expected guests fit in the barn?",
+             "facts": [r"140", r"110"], "files": ["Venue contract.pdf", "Guest notes.txt"]},
+            {"ask": "When does the music have to stop?",
+             "facts": [r"10"], "files": ["Venue contract.pdf"]},
+            {"ask": "What is the band called and what do they charge?",
+             "facts": [r"Copper Lantern", r"1,?600"], "files": ["Vendor emails.md"]},
+        ],
+        [
+            {"ask": "What happens if we cancel 60 days before the wedding?",
+             "facts": [r"(?i)full|6,?200"], "files": ["Venue contract.pdf"]},
+            {"ask": "How many vegetarian plates do we need, and do they cost extra?",
+             "facts": [r"(?i)nine|\b9\b", r"(?i)no extra|not cost|no additional|don.t cost|free|without extra"], "files": ["Guest notes.txt", "Catering quote.docx"]},
+            {"ask": "When do we have to give the caterer the final count?",
+             "facts": [r"(?i)14|two weeks"], "files": ["Catering quote.docx"]},
+            {"ask": "What is the officiant's email address?", "decline": True},
+        ],
+        [
+            {"ask": "How does the venue rental fee compare with what we budgeted?",
+             "facts": [r"6,?200", r"6,?500"], "files": ["Venue contract.pdf", "Budget.xlsx"]},
+            {"ask": "Are linens included with the barn?",
+             "facts": [r"12"], "files": ["Vendor emails.md"]},
+        ],
+    ],
+    "Cafe": [
+        [
+            {"ask": "What do espresso beans cost now, and what will they cost in June?",
+             "facts": [r"62", r"68"], "files": ["Supplier prices.xlsx", "Staff meeting.md"]},
+            {"ask": "How much will ten bags cost at the new price?",
+             "facts": [r"680"], "files": ["Staff meeting.md"]},
+            {"ask": "Who supplies our oat milk and what does a case cost?",
+             "facts": [r"Fenway", r"38"], "files": ["Supplier prices.xlsx"]},
+        ],
+        [
+            {"ask": "Who has to pay for the dishwasher repair, us or the landlord?",
+             "facts": [r"(?i)landlord"], "files": ["Lease summary.pdf", "Staff meeting.md"]},
+            {"ask": "When does Owen's food handler card need to be renewed?",
+             "facts": [r"2027"], "files": ["Food safety policy.docx", "Staff meeting.md"]},
+            {"ask": "How long can milk sit out?",
+             "facts": [r"(?i)two hours|2 hours"], "files": ["Food safety policy.docx"]},
+        ],
+        [
+            {"ask": "What time do we open on weekdays now, and is that changing?",
+             "facts": [r"7", r"6:30"], "files": ["Opening checklist.txt", "Staff meeting.md"]},
+            {"ask": "How much should be in the cash drawer?",
+             "facts": [r"200"], "files": ["Opening checklist.txt"]},
+            {"ask": "Can we put tables outside in November?",
+             "facts": [r"(?i)\bno\b|not|only|cannot|can.t"], "files": ["Lease summary.pdf"]},
+            {"ask": "What is the alarm code?", "decline": True},
+        ],
+        [
+            {"ask": "What temperature should the refrigerator be, and what should I check before using milk?",
+             "facts": [r"40", r"(?i)log"], "files": ["Food safety policy.docx", "Opening checklist.txt"]},
+            {"ask": "What is our monthly rent and when does the lease end?",
+             "facts": [r"3,?400", r"(?i)march 31|2028"], "files": ["Lease summary.pdf"]},
+        ],
+    ],
+    "Soccer": [
+        [
+            {"ask": "How many more players can we add to the roster?",
+             "facts": [r"(?i)\b3\b|three"], "files": ["League rules.pdf", "Team notes.md"]},
+            {"ask": "What does it cost in total to register one player and buy a uniform?",
+             "facts": [r"127"], "files": ["League rules.pdf", "Team notes.md"]},
+            {"ask": "If we drop out in time, how much of the registration fee do we get back?",
+             "facts": [r"80"], "files": ["League rules.pdf"]},
+        ],
+        [
+            {"ask": "Which game does Maya have to miss because of her red card?",
+             "facts": [r"(?i)comets|september 19|next game"], "files": ["League rules.pdf", "Team notes.md"]},
+            {"ask": "Which field is the Comets game on, and does it have restrooms?",
+             "facts": [r"5", r"(?i)\bno\b|not|doesn.t"], "files": ["Season schedule.xlsx", "Team notes.md"]},
+            {"ask": "Who brings snacks that day?",
+             "facts": [r"Nguyen"], "files": ["Snack list.txt"]},
+        ],
+        [
+            {"ask": "When does Coach Tomas need his next background check?",
+             "facts": [r"2027"], "files": ["Coach handbook.docx", "Team notes.md"]},
+            {"ask": "How long do we wait after lightning before practice can resume?",
+             "facts": [r"(?i)30|thirty"], "files": ["Coach handbook.docx"]},
+            {"ask": "Who do we play on September 26 and who brings the snacks?",
+             "facts": [r"Otters", r"Brooks"], "files": ["Season schedule.xlsx", "Snack list.txt"]},
+            {"ask": "What is the referee's phone number?", "decline": True},
+        ],
+        [
+            {"ask": "How long is a game?",
+             "facts": [r"30|60"], "files": ["League rules.pdf"]},
+            {"ask": "Can we bring peanut butter sandwiches?",
+             "facts": [r"(?i)\bno\b|not|cannot|can.t|allerg"], "files": ["Snack list.txt"]},
         ],
     ],
 }
@@ -223,7 +445,8 @@ def xlsx(rows: list[list]) -> bytes:
 
 
 def write(root: Path) -> None:
-    for name, files in (("Apartment", APARTMENT), ("Studio", STUDIO)):
+    for name, files in (("Apartment", APARTMENT), ("Studio", STUDIO), ("Wedding", WEDDING),
+                        ("Cafe", CAFE), ("Soccer", SOCCER)):
         folder = root / name
         folder.mkdir(parents=True, exist_ok=False)
         for file, value in files.items():

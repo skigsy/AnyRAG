@@ -78,11 +78,12 @@ def main() -> int:
             return 1
     identifier_hits = 0
     for candidate in files:
-        if candidate.suffix.lower() == ".png":
+        if candidate.suffix.lower() in (".ico", ".png"):
             # Approved artwork is binary. Search any uncompressed text and review pixels separately.
             raw = candidate.read_bytes()
-            if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
-                print("FAIL: an approved PNG has an invalid signature.")
+            signature = b"\x00\x00\x01\x00" if candidate.suffix.lower() == ".ico" else b"\x89PNG\r\n\x1a\n"
+            if not raw.startswith(signature):
+                print("FAIL: an approved image has an invalid signature.")
                 return 1
             content = raw.decode("utf-8", errors="replace").casefold()
         else:

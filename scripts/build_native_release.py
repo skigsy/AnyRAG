@@ -31,6 +31,7 @@ SOURCES = (
     f"{CRATE_SOURCE}/Cargo.toml", f"{CRATE_SOURCE}/src", "windows/FirstSearch.cs", "windows/FirstSearch.xaml",
     "windows/LibraryStore.cs", "windows/LibrarySearch.cs", "windows/LocalChat.cs",
     "windows/ModelSetup.cs", "windows/DocumentReader.cs", "windows/PdfPageView.cs", "windows/DocumentBrowser.cs",
+    "windows/WindowsShell.cs", "windows/AnyRAG.ico",
 )
 RUST_FLAGS = ("-C", "target-feature=+crt-static", "-C", "link-arg=/Brepro")
 PERMISSIVE = {
@@ -288,10 +289,7 @@ def build_window(source: Path, output: Path) -> bytes:
                     "/deterministic+", "/optimize+", "/debug-", "/codepage:65001", f"/out:{output}",
                     *[f"/reference:{framework / ref}.dll" for ref in refs],
                     f"/reference:{winmd}", "/resource:windows/FirstSearch.xaml,FirstSearch.xaml",
-                    "windows/FirstSearch.cs", "windows/LibraryStore.cs",
-                    "windows/LibrarySearch.cs", "windows/LocalChat.cs",
-                    "windows/ModelSetup.cs", "windows/DocumentReader.cs", "windows/PdfPageView.cs",
-                    "windows/DocumentBrowser.cs"],
+                    *(name for name in SOURCES if name.endswith(".cs")), "/win32icon:windows/AnyRAG.ico"],
                    check=True, cwd=source, stdout=sys.stderr)
     return output.read_bytes()
 

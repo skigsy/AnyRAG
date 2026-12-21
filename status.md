@@ -1,8 +1,10 @@
 # AnyRAG status
 
-## Document browsing and dependable answers · December 20, 2026
+## Document browsing and dependable answers · December 21, 2026
 
 The [Windows app](docs/setup.md#install-the-windows-zip) reads searchable PDFs, DOCX and XLSX alongside text and Markdown. Drag a folder onto the window or choose one. Searches are temporary by default. Saved folders keep their own index and five recent searches locally. Open a saved folder to check for edits and monitor changes. [Search all saved folders](docs/setup.md#search-across-folders) combines matches with file type filters and highlights. [Browse](docs/setup.md#browse-documents) shows each indexed document as a card with a PDF first page or opening text, a name filter and an instant preview. [Local chat](docs/setup.md#local-chat-on-windows) offers a verified model download or a connection to an existing server. Follow-ups keep earlier answers and their sources in view. Answers can combine several files, and incomplete or unsupported replies are retried, quoted or declined. [Source previews](docs/setup.md#read-the-source) show the selected passage beside search results and chat. The command line and shared service keep their own indexes.
+
+v1.8.2 improves local answers from spreadsheets and across files. A spreadsheet match now reaches the model with its heading and nearby rows. If an answer states a figure without naming its source, the app finds the passage, cites it and says so. The [published evaluation](docs/evidence.md#answers-from-a-real-model) grows from 16 to 52 questions. The window gets a dark title bar, themed right-click menus and notices, the current Windows folder picker and its own icon.
 
 v1.8.1 restyles the Windows app. Text boxes, drop-down lists, checkboxes, expanders, scrollbars and tooltips now match the app's dark theme instead of the default Windows controls, and buttons use line icons instead of text arrows.
 
@@ -12,6 +14,7 @@ PDFs that place each line with a text move now keep their line breaks, so the la
 
 | Release | What it provides |
 | --- | --- |
+| [v1.8.2](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.2) | Local answers that read spreadsheet rows with their headings and add a missing citation when a figure matches your files. A 52-question evaluation. Themed title bar, menus, notices and icon. |
 | [v1.8.1](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.1) | Themed text boxes, drop-down lists, checkboxes, scrollbars and tooltips in the Windows app, with line icons on buttons. |
 | [v1.8.0](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.0) | Windows document browsing with drag-and-drop, PDF thumbnails and instant previews. Follow-up chat that combines files, repairs incomplete replies and says when files don't answer. Correct PDF line breaks. |
 | [v1.7.1](https://github.com/skigsy/AnyRAG/releases/tag/v1.7.1) | Windows hardware detection, optional model download, local startup and a side-by-side reader with PDF page navigation. |
