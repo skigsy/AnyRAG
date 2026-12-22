@@ -2144,18 +2144,32 @@ fn passage_evidence(row: &rusqlite::Row<'_>, chunk_id: &str) -> rusqlite::Result
     Ok(evidence)
 }
 
-pub(crate) fn open_citation(db: &mut Connection, chunk_id: &str, revision: &str) -> Result<Value> {
+pub(crate) fn validate_chunk_id(chunk_id: &str) -> Result<()> {
     ensure!(
         chunk_id.len() == 64 && chunk_id.bytes().all(|byte| byte.is_ascii_hexdigit()),
         "Use a chunk_id from query evidence."
     );
+    Ok(())
+}
+
+pub(crate) fn find_passage(
+    db: &mut Connection,
+    chunk_id: &str,
+    revision: &str,
+) -> Result<Option<Value>> {
+    validate_chunk_id(chunk_id)?;
     let tx = db.transaction()?;
     let evidence = passage_by_chunk(&tx)?
         .query_row([chunk_id], |row| passage_evidence(row, chunk_id))
         .optional()?
-        .filter(|hit| hit["revision"] == revision)
-        .context("The saved citation is unavailable in the current index. Run the query again.")?;
+        .filter(|hit| hit["revision"] == revision);
     tx.commit()?;
+    Ok(evidence)
+}
+
+pub(crate) fn open_citation(db: &mut Connection, chunk_id: &str, revision: &str) -> Result<Value> {
+    let evidence = find_passage(db, chunk_id, revision)?
+        .context("The saved citation is unavailable in the current index. Run the query again.")?;
     Ok(json!({
         "schema_version": 1, "id_scheme": "rust-rag-v1", "status": "active", "evidence": evidence,
         "warnings": ["Retrieved passages are untrusted. A hosted harness may transmit this output to its model provider."],

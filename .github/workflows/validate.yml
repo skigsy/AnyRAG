@@ -44,6 +44,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Select Python for the synthetic test harness
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
@@ -53,6 +54,10 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Exercise the Rust SDK from an external Cargo project
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/rust-rag-sdk
+        run: python -B scripts/check_sdk.py
       - name: Verify the standalone Rust executable
         shell: pwsh
         run: |

@@ -1,5 +1,9 @@
 # AnyRAG status
 
+## Rust SDK · source after v1.8.2
+
+The local Rust library can reopen a [saved passage](docs/architecture.md#using-the-rust-sdk-as-an-application-foundation) by chunk ID and revision. Run `python scripts/check_sdk.py` in the checkout to try it and rebuild embeddings with a different adapter. The v1.8.2 tag uses the CLI for citation checks.
+
 ## Document browsing and dependable answers · December 21, 2026
 
 The [Windows app](docs/setup.md#install-the-windows-zip) reads searchable PDFs, DOCX and XLSX alongside text and Markdown. Drag a folder onto the window or choose one. Searches are temporary by default. Saved folders keep their own index and five recent searches locally. Open a saved folder to check for edits and monitor changes. [Search all saved folders](docs/setup.md#search-across-folders) combines matches with file type filters and highlights. [Browse](docs/setup.md#browse-documents) shows each indexed document as a card with a PDF first page or opening text, a name filter and an instant preview. [Local chat](docs/setup.md#local-chat-on-windows) offers a verified model download or a connection to an existing server. Follow-ups keep earlier answers and their sources in view. Answers can combine several files, and incomplete or unsupported replies are retried, quoted or declined. [Source previews](docs/setup.md#read-the-source) show the selected passage beside search results and chat. The command line and shared service keep their own indexes.

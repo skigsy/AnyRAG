@@ -37,7 +37,7 @@ mod vector;
 #[cfg(feature = "xlsx")]
 mod xlsx;
 
-pub use sdk::Index;
+pub use sdk::{Index, PassageRef};
 pub use store::Mode as RetrievalMode;
 
 use anyhow::{Context, Result, ensure};

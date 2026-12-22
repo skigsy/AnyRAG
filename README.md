@@ -48,6 +48,8 @@ fn main() -> anyhow::Result<()> {
 
 Replace `src/main.rs` with the code above and run `cargo run`. Look for `locker 14` in `evidence[0].text`. The local `Index` returns `serde_json::Value`. Keep the index outside the source folder. To reopen a specific revision, pass `chunk_id` and `revision` to the [CLI citation command](docs/setup.md#search-your-own-files).
 
+**Try the SDK in this checkout.** Run `python scripts/check_sdk.py` from a Git clone. The [locker example](examples/sdk/locker.rs) reopens citations in Rust after an edit, a deletion and a restore. The [adapter example](examples/sdk/adapters.rs) rebuilds vectors for the same notes. Both use temporary folders and run without a model download. The new `open_passage` method is available in this source tree, starting after v1.8.2.
+
 - **Bring your own model.** Enable the `model` feature and implement `rust_rag::Embedder`. Use a fresh embedding index when you change models, preprocessing or dimensions.
 - **Add document readers.** The local SDK ingests Markdown and text. Use the executable for isolated PDF processing.
 - **Share a collection.** Use the authenticated service for access checks. The local `Index` assumes a single owner.

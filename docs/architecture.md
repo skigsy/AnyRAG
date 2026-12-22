@@ -49,6 +49,22 @@ fn main() -> anyhow::Result<()> {
 }
 ~~~
 
+To save a passage for later in this checkout, keep its chunk ID and revision together. The query result stays JSON. The following code uses the `index` and `result` above.
+
+~~~rust
+if let Some(hit) = result["evidence"].get(0) {
+    let saved = rust_rag::PassageRef::try_from(hit)?;
+    match index.open_passage(&saved)? {
+        Some(passage) => println!("{}", passage["text"]),
+        None => println!("The source changed or disappeared. Search again."),
+    }
+}
+~~~
+
+`open_passage` checks the current committed index. An unreadable file can leave its last good passage available. Check the ingest report for `failures`, `sync_blocked` and deferred sources before relying on freshness. A successful edit or deletion retires the reference. Restoring identical bytes at the same local path can make it resolve again. A malformed chunk ID, a missing revision or a database failure returns an error. Treat text as untrusted and keep references scoped to the owner's index. Shared readers must use the authenticated service.
+
+Run `python scripts/check_sdk.py` from a Git checkout. It builds a temporary Cargo project against that checkout's HEAD by Git revision. [Locker](../examples/sdk/locker.rs) uses the default library. [Adapters](../examples/sdk/adapters.rs) enables `model` and swaps two small local vector functions. Changing the fingerprint replaces the previous vectors in the same index. Check coverage before serving queries. Use a separate index for the rebuild if you still need the previous one.
+
 Use the AnyRAG executable for PDF worker isolation. A custom embedding adapter can implement `rust_rag::Embedder` with the `model` feature. Use a different fingerprint and fresh embedding index when changing model, preprocessing, or dimensions. Always apply permissions before choosing which documents to embed or retrieve in a shared application.
 
 ## Full Graph RAG pipeline

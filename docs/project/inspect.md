@@ -1,5 +1,9 @@
 # AnyRAG inspection
 
+## SDK citation boundary
+
+The command line and SDK query the same local index. A citation identifies one chunk at one source revision. The owner can read the whole index, so a saved reference cannot grant access or replace the shared service's permission checks.
+
 ## Supported paths
 
 The standalone executable indexes Markdown and text locally. Optional readers add PDF, Word, or Excel. Hybrid search, graph traversal, model answers, MCP and the shared service can be selected independently. [Architecture](../architecture.md) · [Setup](../setup.md)

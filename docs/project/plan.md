@@ -1,5 +1,9 @@
 # AnyRAG delivery plan
 
+## SDK compatibility checks
+
+Build a separate Rust application against the candidate commit. A saved citation must match the indexed passage after a failed read, retire on a successful edit or deletion, and resolve again if identical content returns at the same path. Keep query JSON and CLI errors stable. Rebuild vectors with two local adapters on the same inputs and reject queries from the wrong embedding space.
+
 ## Execution order and release criteria
 
 Start from the requested workload and pick the smallest working configuration. Verify cited retrieval with synthetic inputs before adding model endpoints or shared access. For shared changes, verify that edits, deletion, revocation and restore preserve the documented citation and access rules.

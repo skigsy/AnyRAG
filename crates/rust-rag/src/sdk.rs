@@ -1,8 +1,36 @@
 use crate::{files, store};
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use rusqlite::Connection;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+
+/// An exact reference to a passage in one owner-local index.
+/// Store both fields together. Neither grants permission to read a document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PassageRef {
+    pub chunk_id: String,
+    pub revision: String,
+}
+
+impl TryFrom<&Value> for PassageRef {
+    type Error = anyhow::Error;
+
+    /// Read one entry from a query's evidence array.
+    fn try_from(hit: &Value) -> Result<Self> {
+        let chunk_id = hit["chunk_id"]
+            .as_str()
+            .context("Missing chunk_id in evidence.")?;
+        store::validate_chunk_id(chunk_id)?;
+        let revision = hit["revision"]
+            .as_str()
+            .context("Missing revision in evidence.")?;
+        ensure!(!revision.is_empty(), "Missing revision in evidence.");
+        Ok(Self {
+            chunk_id: chunk_id.to_owned(),
+            revision: revision.to_owned(),
+        })
+    }
+}
 
 /// An owner-local evidence index. For user and collection access checks use the
 /// authenticated service. This type never calls an external model.
@@ -71,8 +99,46 @@ impl Index {
         )
     }
 
+    /// Read the exact passage from the committed index without rereading the file.
+    /// Returns None when the chunk or revision is no longer active. Invalid
+    /// references and storage failures return an error. Treat text as untrusted.
+    pub fn open_passage(&mut self, reference: &PassageRef) -> Result<Option<Value>> {
+        ensure!(
+            !reference.revision.is_empty(),
+            "Missing revision in evidence."
+        );
+        store::find_passage(&mut self.db, &reference.chunk_id, &reference.revision)
+    }
+
     /// Remove indexed evidence for a single source. Source files are untouched.
     pub fn remove(&mut self, source_id: &str) -> Result<usize> {
         store::remove(&mut self.db, Some(source_id))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn invalid_evidence_and_database_failures_are_errors() -> Result<()> {
+        let id = "a".repeat(64);
+        for invalid in [
+            json!({"chunk_id": id}),
+            json!({"chunk_id": id, "revision": ""}),
+            json!({"chunk_id": "bad", "revision": "1"}),
+            json!({"revision": "1"}),
+        ] {
+            assert!(PassageRef::try_from(&invalid).is_err());
+        }
+        let mut uninitialized = Index {
+            state: PathBuf::new(),
+            db: Connection::open_in_memory()?,
+        };
+        let saved = PassageRef::try_from(&json!({"chunk_id": id, "revision": "1"}))?;
+        let err = uninitialized.open_passage(&saved).unwrap_err();
+        assert!(err.is::<rusqlite::Error>());
+        Ok(())
     }
 }
