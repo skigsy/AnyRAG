@@ -40,7 +40,7 @@ required-features = ["adapters"]
         )
         print(f"Testing SDK consumers at {revision}", flush=True)
         # Cargo updates the workspace lock for the external package and Git source.
-        subprocess.run(["cargo", "run", "--bin", "locker"], cwd=app, check=True)
+        subprocess.run(["cargo", "run", "--bin", "revisions"], cwd=app, check=True)
         subprocess.run(
             ["cargo", "run", "--locked", "--features", "adapters", "--bin", "adapters"],
             cwd=app,

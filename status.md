@@ -2,7 +2,7 @@
 
 ## Rust SDK · source after v1.8.2
 
-The local Rust library can reopen a [saved passage](docs/architecture.md#using-the-rust-sdk-as-an-application-foundation) by chunk ID and revision. Run `python scripts/check_sdk.py` in the checkout to try it and rebuild embeddings with a different adapter. The v1.8.2 tag uses the CLI for citation checks.
+The local Rust library can reopen a [saved passage](docs/architecture.md#using-the-rust-sdk-as-an-application-foundation) by chunk ID and revision. Run `python scripts/check_sdk.py` from a Git checkout to test a saved runbook citation across an adapter change, a source edit, deletion and restoration. The v1.8.2 tag uses the CLI for citation checks.
 
 ## Document browsing and dependable answers · December 21, 2026
 

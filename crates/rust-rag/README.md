@@ -152,7 +152,7 @@ docker run --rm -i --pull=never --read-only --user "$(id -u):$(id -g)" \
   "$RUST_RAG_IMAGE" mcp --shared-url "$shared_origin" --bearer-token-file /run/reader.jwt
 ```
 
-On a current source build, call `search` with `{"question":"workshop spare key"}` for ranked passages from the reader's authorized collections. The default uses keyword search and returns up to five candidates. Set `limit` from 1 to 20. Set `mode` to `hybrid` or `vector` when the service has an embedding provider and these requests are allowed for your data. Set `rerank` to `true` to request the service's optional reranker. Search returns evidence for the caller to inspect.
+On a current source build, call `search` with `{"question":"replication lag"}` for ranked passages from the reader's authorized collections. The default uses keyword search and returns up to five candidates. Set `limit` from 1 to 20. Set `mode` to `hybrid` or `vector` when the service has an embedding provider and these requests are allowed for your data. Set `rerank` to `true` to request the service's optional reranker. Search returns evidence for the caller to inspect.
 
 Call `preview_relationship` with `{"request": {…}}` using the signed service's typed relationship request. Show the interpretation to the reader. On their confirmation, call `confirm_relationship` with the same `request` and the exact preview `interpretation` as `confirmed`.
 

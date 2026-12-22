@@ -17,7 +17,7 @@ Install the [Windows ZIP](#install-the-windows-zip), [run the Linux image](#try-
 ~~~sh
 rust-rag --state-dir "$state" init
 rust-rag --state-dir "$state" ingest "$files" --review --json
-rust-rag --state-dir "$state" query 'workshop spare key' --json
+rust-rag --state-dir "$state" query 'replication lag' --json
 rust-rag --state-dir "$state" citation CHUNK_ID --revision REVISION --json
 ~~~
 
@@ -157,7 +157,7 @@ On a Linux amd64 machine with Docker, [verify and load the v1.8.2 image](../infr
 ~~~sh
 work=$(mktemp -d) || exit 1
 mkdir -m 700 "$work/sources" "$work/index"
-printf '%s\n' 'The workshop spare key is in locker 14.' > "$work/sources/workshop.md"
+printf '%s\n' 'Pause cutover if replication lag exceeds 30 seconds.' > "$work/sources/cutover.md"
 
 anyrag() {
   docker run --rm --pull=never --network none --read-only \
@@ -169,10 +169,10 @@ anyrag() {
 
 anyrag init
 anyrag ingest /sources --review --json
-anyrag query 'workshop spare key' --explain --json
+anyrag query 'replication lag' --explain --json
 ~~~
 
-Look for the locker 14 passage under `evidence` and its ranking under `explanation`. Copy that result's `chunk_id` and `revision` into `anyrag citation CHUNK_ID --revision REVISION --json` to reopen it. The container reads the notes through a read-only mount and keeps its index in `$work/index` between calls. For your own notes, set the source mount to the absolute folder path and choose a new private index directory.
+Look for the 30-second threshold under `evidence` and its ranking under `explanation`. Copy that result's `chunk_id` and `revision` into `anyrag citation CHUNK_ID --revision REVISION --json` to reopen it. The container reads the notes through a read-only mount and keeps its index in `$work/index` between calls. For your own notes, set the source mount to the absolute folder path and choose a new private index directory.
 
 ## Add formats to a personal index
 
@@ -199,7 +199,7 @@ Save a rename or edit in the vault and run `ingest "$files" --sync` before trave
 Create a private JSON Lines file with one case per line. For each case, give a question and the exact passages you need to see. Use source paths relative to the folder you indexed.
 
 ~~~jsonl
-{"question":"Where is the spare pump filter?","expected":[{"path":"workshop.md","quote":"Its spare filter is stored in cabinet seven"}]}
+{"question":"replication lag","expected":[{"path":"cutover.md","quote":"Pause cutover if replication lag exceeds 30 seconds."}]}
 ~~~
 
 This example uses the `examples/library` folder. Build the default CLI, initialize a private index, and ingest the folder before running the check. Use the same case file and result limit before and after a change.
@@ -278,23 +278,23 @@ $work = Join-Path $env:TEMP ("anyrag-review-" + [guid]::NewGuid())
 $source = Join-Path $work 'sources'
 $state = Join-Path $work 'index'
 New-Item -ItemType Directory -Path $source -Force | Out-Null
-$note = Join-Path $source 'workshop.md'
-[IO.File]::WriteAllText($note, 'After hours, the workshop spare key is in locker 14.')
+$note = Join-Path $source 'cutover.md'
+[IO.File]::WriteAllText($note, 'Pause cutover if replication lag exceeds 30 seconds.')
 [IO.File]::WriteAllText((Join-Path $source 'stock.csv'), 'item,count')
 [IO.File]::WriteAllBytes((Join-Path $source 'broken.txt'), [byte[]]@(255))
 
 rust-rag --state-dir $state init --json
 rust-rag --state-dir $state ingest $source --review --json
-$result = rust-rag --state-dir $state query 'Where is the workshop spare key?' --explain --json |
+$result = rust-rag --state-dir $state query 'replication lag' --explain --json |
   ConvertFrom-Json
 $result.explanation | ConvertTo-Json -Depth 8
 $saved = $result.evidence[0]
 rust-rag --state-dir $state citation $saved.chunk_id --revision $saved.revision --json
 
-[IO.File]::WriteAllText($note, 'After hours, the workshop spare key is in locker 27.')
+[IO.File]::WriteAllText($note, 'Pause cutover if replication lag exceeds 5 seconds.')
 rust-rag --state-dir $state ingest $source --sync --review --json
 rust-rag --state-dir $state citation $saved.chunk_id --revision $saved.revision --json
-$current = (rust-rag --state-dir $state query 'Where is the workshop spare key?' --json |
+$current = (rust-rag --state-dir $state query 'replication lag' --json |
   ConvertFrom-Json).evidence[0]
 rust-rag --state-dir $state citation $current.chunk_id --revision $current.revision --json
 Remove-Item -LiteralPath $note
@@ -302,7 +302,7 @@ rust-rag --state-dir $state ingest $source --sync --review --json
 rust-rag --state-dir $state citation $current.chunk_id --revision $current.revision --json
 ~~~
 
-The first ingest indexes `workshop.md`, skips the CSV and reports the invalid encoding in `broken.txt`. The first citation opens the locker 14 passage. The next two successful ingests retire the saved revision, first by replacing it with the locker 27 passage and then by removing the source. Both retired citation requests return an error and exit with a nonzero status. Citation reads use the committed index. Ingest changes or sync deletions before checking a citation against the latest indexed state. The revision and passage IDs are derived from the source and its content. Indexing the same bytes again at the same path can make the original citation active again.
+The first ingest indexes `cutover.md`, skips the CSV and reports the invalid encoding in `broken.txt`. The first citation opens the 30-second threshold. The next two successful ingests retire the saved revision, first by replacing it with the 5-second threshold and then by removing the source. Both retired citation requests return an error and exit with a nonzero status. Citation reads use the committed index. Ingest changes or sync deletions before checking a citation against the latest indexed state. The revision and passage IDs are derived from the source and its content. Indexing the same bytes again at the same path can make the original citation active again.
 
 In `query --explain`, match each result to its evidence by `chunk_id`. The explanation lists the observed retrieval signals, original rank before reranking and final rank. The evidence carries lexical scores, cosine similarity, term coverage or graph assertions when available. The query also reports warnings and coverage. A disabled stage was unselected, incomplete coverage reflects a limit or pending work, and a reranker fallback keeps the first-stage order with the reported reason. The explanation flag leaves evidence, ranking and citation IDs intact. Ranking signals help diagnose retrieval. Read the passage before using it to support an answer.
 
@@ -424,7 +424,7 @@ In an MCP client that uses an `mcpServers` configuration, register the executabl
 }
 ~~~
 
-The server supports MCP `2025-11-25` over stdio. Try `search` with `{"question":"greenhouse","limit":5}`. Use `"graph":true` to include indexed typed graph evidence from an advanced personal index. The server uses the CLI's lexical retrieval and citation fields, including page and offsets when available. It accepts up to 20 results per call. If the response exceeds 512 KiB, retry with a smaller limit. [MCP stdio specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+The server supports MCP `2025-11-25` over stdio. Try `search` with `{"question":"replication lag","limit":5}`. Use `"graph":true` to include indexed typed graph evidence from an advanced personal index. The server uses the CLI's lexical retrieval and citation fields, including page and offsets when available. It accepts up to 20 results per call. If the response exceeds 512 KiB, retry with a smaller limit. [MCP stdio specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
 Use `open_citation` with the `chunk_id` and `revision` from a search hit. It returns the same exact evidence as the CLI citation command. An edit or deletion followed by a successful sync retires the old citation.
 
@@ -454,7 +454,7 @@ current index again and cite the new result.
 For a graph-off search, request compact evidence explicitly.
 
 ~~~json
-{"question":"greenhouse","limit":5,"format":"compact"}
+{"question":"replication lag","limit":5,"format":"compact"}
 ~~~
 
 Each ranked passage has a full `chunk_id`, its text and source location.

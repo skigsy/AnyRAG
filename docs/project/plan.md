@@ -2,7 +2,7 @@
 
 ## SDK compatibility checks
 
-Build a separate Rust application against the candidate commit. A saved citation must match the indexed passage after a failed read, retire on a successful edit or deletion, and resolve again if identical content returns at the same path. Keep query JSON and CLI errors stable. Rebuild vectors with two local adapters on the same inputs and reject queries from the wrong embedding space.
+Build a separate Rust application against the candidate commit. A saved citation must match the indexed passage after a failed read, retire on a successful edit or deletion, and resolve again if identical content returns at the same path. Keep query JSON and CLI errors stable. Rebuild vectors with two local adapters on the same inputs and reject queries from the wrong embedding space. Reopen the index and verify that the saved citation survives the adapter change and retires after the runbook changes.
 
 ## Execution order and release criteria
 

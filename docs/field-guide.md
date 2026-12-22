@@ -101,7 +101,7 @@ notes="/path/to/vault"
 rust-rag --state-dir "$state" init --profile infra/obsidian.profile.json
 rust-rag --state-dir "$state" doctor --json
 rust-rag --state-dir "$state" ingest "$notes" --json
-rust-rag --state-dir "$state" query "What did I decide about the workshop layout?" --json
+rust-rag --state-dir "$state" query "What replication lag blocks cutover?" --json
 ~~~
 
 On Windows, download the [Windows ZIP](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.2), [verify it](evidence.md#verify-package-provenance), and extract it. Open **AnyRAG.exe** to try the sample or search a folder. For a persistent index, open PowerShell in the extracted folder. The executable can initialize the index directly from this folder with no source checkout or profile file. Set `$notes` to your vault or the folder you want to search.
@@ -112,13 +112,13 @@ $notes = 'C:\path\to\vault\Notes'
 .\rust-rag.exe --state-dir "$state" init --json
 .\rust-rag.exe --state-dir "$state" doctor --json
 .\rust-rag.exe --state-dir "$state" ingest "$notes" --json
-.\rust-rag.exe --state-dir "$state" query "What did I decide about the workshop layout?" --json
+.\rust-rag.exe --state-dir "$state" query "What replication lag blocks cutover?" --json
 ~~~
 
-To follow existing links, replace `Projects\Workshop.md` with a Markdown path relative to `$notes`, or use a unique note name. Windows accepts `/` and `\` in this command argument. Inside the notes, write literal destinations such as `[[Projects/Workshop]]`.
+To follow existing links, replace `Projects\Cutover.md` with a Markdown path relative to `$notes`, or use a unique note name. Windows accepts `/` and `\` in this command argument. Inside the notes, write literal destinations such as `[[Projects/Cutover]]`.
 
 ~~~powershell
-.\rust-rag.exe --state-dir "$state" note-links 'Projects\Workshop.md' --depth 2 --json
+.\rust-rag.exe --state-dir "$state" note-links 'Projects\Cutover.md' --depth 2 --json
 ~~~
 
 Compare the returned `text` with the source at its `start` and `end` character offsets. Use the same selected folder for later updates. Re-ingest after an edit and verify the new quote and revision. Add `--sync` after a deletion to retire missing notes from the index, then confirm a query for a unique term in the deleted note returns no evidence. Run `remove --all --json` with the same executable and state directory to clear indexed evidence while keeping the notes.

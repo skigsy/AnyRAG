@@ -3239,7 +3239,7 @@ mod local_ingest_tests {
         let fixture = Fixture::new();
         let mut db = open(&fixture.state, true).unwrap();
         let alpha =
-            "Intro line\r\n\u{1F980} Larchfield valve sits in locker \u{1D7D9}.\r\nTail \u{00E9}.";
+            "Intro line\r\n\u{1F980} Larchfield valve sits in bay \u{1D7D9}.\r\nTail \u{00E9}.";
         fixture.write("alpha.md", alpha.as_bytes());
         fixture.write(
             "beta.md",
@@ -3250,7 +3250,7 @@ mod local_ingest_tests {
         let hits = evidence.as_array().unwrap();
         assert_eq!(hits.len(), 2);
         let (endpoint, worker) = crate::model::tests::serve_labeled_chat(json!({
-            "status": "answered", "answer": "Locker one; Team Wren.", "citations": ["E1", "E2"],
+            "status": "answered", "answer": "Bay one; Team Wren.", "citations": ["E1", "E2"],
         }));
         let answer = endpoint
             .answer("Where is the Larchfield valve and who owns it?", hits)
@@ -3310,7 +3310,7 @@ mod local_ingest_tests {
 
         fixture.write(
             "alpha.md",
-            "The Larchfield valve moved to locker two.".as_bytes(),
+            "The Larchfield valve moved to bay two.".as_bytes(),
         );
         fixture.scan(&mut db, MAX_BATCH_BYTES, false);
         let stale = open_citation(
@@ -3363,7 +3363,7 @@ mod local_ingest_tests {
     #[test]
     fn ingest_review_distinguishes_retained_evidence_from_deferred_work() -> Result<()> {
         let fixture = Fixture::new();
-        let quote = "Falcon stores its spare valve in locker three.";
+        let quote = "Falcon stores its spare valve in bay three.";
         fixture.write("active.md", quote.as_bytes());
         let mut db = open(&fixture.state, true)?;
         let first = fixture.scan(&mut db, MAX_BATCH_BYTES, false);
@@ -3390,10 +3390,7 @@ mod local_ingest_tests {
         );
         assert_eq!(evidence(&mut db, "Falcon")[0]["text"], quote);
         fixture.write("active.md", &[0xff]);
-        fixture.write(
-            "queued.md",
-            b"Sparrow stores its spare valve in locker five.",
-        );
+        fixture.write("queued.md", b"Sparrow stores its spare valve in bay five.");
 
         let report = ingest_local(
             &mut db,

@@ -13,17 +13,31 @@ Start with Markdown files and a local SQLite index. Use the passages directly in
 
 </div>
 
-## Can you still trust yesterday’s answer?
+<a id="can-you-still-trust-yesterdays-answer"></a>
 
-Your notes say the spare key is in locker 14. You save the citation. Somebody moves the key to locker 27 and updates the note.
+## What happens to a citation when you replace the embedding model?
 
-Once you successfully sync the change, AnyRAG retires the old citation. Opening it returns an error. A fresh search finds locker 27 and gives you a citation for the updated passage. Until the index processes the change, it can still return the old answer.
+A release review cites a runbook that allows 30 seconds of replication lag. You rebuild search with a different embedding model. Later, the author tightens the limit to 5 seconds. Should the saved citation still open?
 
-[Run the citation check in PowerShell](docs/setup.md#review-sources-and-explain-results) with the CLI and sample files. No model download required.
+| Change | What the Rust example checks |
+| --- | --- |
+| Rebuild with another adapter, also 384 dimensions | The old query vector and its original fingerprint are refused. The new search finds the same passage. |
+| Close and reopen the index | The saved reference still returns the original text. |
+| Edit the threshold and sync | The old reference returns `None`. A fresh search can cite the new revision. |
+
+**Run both experiments from the main branch** with Git, Rust 1.98 or later and Python 3. The SDK on the v1.8.2 tag lacks `open_passage`. They build temporary Rust consumers of the checked-out commit. No API key, model download or external documents required.
+
+```sh
+python scripts/check_sdk.py
+```
+
+The [model switch](examples/sdk/adapters.rs) uses deterministic vectors to test identity and coverage. The [revision check](examples/sdk/revisions.rs) also covers a failed read, deletion and exact restoration. `open_passage` reads committed evidence. It cannot detect an edit until you index it.
+
+[Run the CLI version in PowerShell](docs/setup.md#review-sources-and-explain-results)
 
 ## Build with Rust
 
-Start an empty binary project with `cargo new locker-demo`, then `cd locker-demo`. Replace the empty `[dependencies]` section in `Cargo.toml` with the block below to use the [workspace crate](crates/rust-rag/Cargo.toml). This example uses the v1.8.2 Git tag, Rust 1.98 or later and a private local index.
+For a basic keyword search using the released SDK, start an empty binary project with `cargo new cutover-demo`, then `cd cutover-demo`. Replace the empty `[dependencies]` section in `Cargo.toml` with the block below to use the [workspace crate](crates/rust-rag/Cargo.toml). This example uses the v1.8.2 Git tag, Rust 1.98 or later and a private local index.
 
 ```toml
 [dependencies]
@@ -31,7 +45,7 @@ anyhow = "1"
 rust-rag = { git = "https://github.com/skigsy/AnyRAG", tag = "v1.8.2" }
 ```
 
-Create a `notes` folder next to `Cargo.toml` and put the sentence “The spare key is in locker 14.” in `notes/workshop.md`.
+Create a `notes` folder next to `Cargo.toml` and put the sentence “Pause cutover if replication lag exceeds 30 seconds.” in `notes/cutover.md`.
 
 ```rust
 use rust_rag::{Index, RetrievalMode};
@@ -40,17 +54,15 @@ use std::path::Path;
 fn main() -> anyhow::Result<()> {
     let mut index = Index::open(Path::new("index"), true)?;
     index.ingest_folder(Path::new("notes"), false)?;
-    let result = index.query("spare key", 5, false, RetrievalMode::Lexical, None)?;
+    let result = index.query("replication lag", 5, false, RetrievalMode::Lexical, None)?;
     println!("{result}");
     Ok(())
 }
 ```
 
-Replace `src/main.rs` with the code above and run `cargo run`. Look for `locker 14` in `evidence[0].text`. The local `Index` returns `serde_json::Value`. Keep the index outside the source folder. To reopen a specific revision, pass `chunk_id` and `revision` to the [CLI citation command](docs/setup.md#search-your-own-files).
+Replace `src/main.rs` with the code above and run `cargo run`. Look for `30 seconds` in `evidence[0].text`. The local `Index` returns `serde_json::Value`. Keep the index outside the source folder. To reopen a specific revision, pass `chunk_id` and `revision` to the [CLI citation command](docs/setup.md#search-your-own-files).
 
-**Try the SDK in this checkout.** Run `python scripts/check_sdk.py` from a Git clone. The [locker example](examples/sdk/locker.rs) reopens citations in Rust after an edit, a deletion and a restore. The [adapter example](examples/sdk/adapters.rs) rebuilds vectors for the same notes. Both use temporary folders and run without a model download. The new `open_passage` method is available in this source tree, starting after v1.8.2.
-
-- **Bring your own model.** Enable the `model` feature and implement `rust_rag::Embedder`. Use a fresh embedding index when you change models, preprocessing or dimensions.
+- **Bring your own model.** Enable the `model` feature and implement `rust_rag::Embedder`. Give each embedding space a distinct fingerprint. Changing the fingerprint clears the old vectors immediately. Build a separate index if you need uninterrupted vector search.
 - **Add document readers.** The local SDK ingests Markdown and text. Use the executable for isolated PDF processing.
 - **Share a collection.** Use the authenticated service for access checks. The local `Index` assumes a single owner.
 
@@ -72,7 +84,7 @@ rag init
 rag ingest "$files" \
   --review --json
 rag query \
-  'spare key' \
+  'replication lag' \
   --json
 ```
 

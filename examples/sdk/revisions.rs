@@ -6,14 +6,14 @@ fn main() -> Result<()> {
     let scratch = tempfile::tempdir()?;
     let notes = scratch.path().join("notes");
     let state = scratch.path().join("index");
-    let file = notes.join("workshop.md");
-    let original = "The spare key is in locker 14.";
-    let updated = "The spare key is in locker 27.";
+    let file = notes.join("cutover.md");
+    let original = "Pause cutover if replication lag exceeds 30 seconds.";
+    let updated = "Pause cutover if replication lag exceeds 5 seconds.";
     fs::create_dir(&notes)?;
     fs::write(&file, original)?;
     let mut index = Index::open(&state, true)?;
     index.ingest_folder(&notes, true)?;
-    let result = index.query("spare key", 1, false, RetrievalMode::Lexical, None)?;
+    let result = index.query("replication lag", 1, false, RetrievalMode::Lexical, None)?;
     let saved = PassageRef::try_from(&result["evidence"][0])?;
     drop(index);
 
@@ -42,7 +42,7 @@ fn main() -> Result<()> {
     assert!(index.open_passage(&saved)?.is_none());
     println!("Saved citation unavailable after sync.");
 
-    let result = index.query("spare key", 1, false, RetrievalMode::Lexical, None)?;
+    let result = index.query("replication lag", 1, false, RetrievalMode::Lexical, None)?;
     let current = PassageRef::try_from(&result["evidence"][0])?;
     assert_ne!(current.revision, saved.revision);
     let fresh = index.open_passage(&current)?.context("Missing update")?;

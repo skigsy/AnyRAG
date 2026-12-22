@@ -20,7 +20,7 @@ Scanned tables need a separate OCR worker. The text layer, table association and
 
 ## Reopening a search result
 
-The [workshop example](../setup.md#try-personal-search-in-the-linux-image) uses a synthetic note. The returned chunk ID and revision identify the passage to reopen. A match alone does not establish that the passage answers a question. The reader can inspect the text before relying on it.
+The [cutover example](../setup.md#try-personal-search-in-the-linux-image) uses a synthetic note. The returned chunk ID and revision identify the passage to reopen. A match alone does not establish that the passage answers a question. The reader can inspect the text before relying on it.
 
 ## December 17, 2026
 

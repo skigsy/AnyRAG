@@ -215,7 +215,7 @@ try {
     (Control Folder).Text = $notes
     Press-Button (Control Start)
     Assert-True ((Control Message).Text -match 'No readable') 'empty folder'
-    [IO.File]::WriteAllText((Join-Path $notes 'locker.txt'), 'Your spare key is in locker 14.')
+    [IO.File]::WriteAllText((Join-Path $notes 'cutover.txt'), 'Pause cutover if replication lag exceeds 30 seconds.')
     [IO.File]::WriteAllText((Join-Path $notes 'skip.pdf'), 'ignored')
     Press-Button (Control Start)
     Assert-True ((Control Summary).Text -match '1 file.*1 skipped') 'source counts'
@@ -223,15 +223,15 @@ try {
     (Control Question).Text = 'absentword'
     Press-Button (Control Search)
     Assert-True ((Control Message).Text -match 'No matches') 'no matches'
-    (Control Question).Text = '"spare key"'
+    (Control Question).Text = '"replication lag"'
     Press-Button (Control Search)
     Press-Button (Control Hits).Children[0]
-    Assert-True ((Control Passage).Text -match 'locker 14') 'folder citation'
-    Assert-True ((Control Origin).Text -like '*locker.txt*') 'citation origin'
+    Assert-True ((Control Passage).Text -match '30 seconds') 'folder citation'
+    Assert-True ((Control Origin).Text -like '*cutover.txt*') 'citation origin'
     Capture-View small-result 536 540
     $window.DataContext.Dispose()
     Assert-True (!(Get-ChildItem -LiteralPath "$work/app/Sessions" -Force)) 'session cleanup'
-    Assert-True ((Get-Content -LiteralPath (Join-Path $notes 'locker.txt')) -eq 'Your spare key is in locker 14.') 'source preserved'
+    Assert-True ((Get-Content -LiteralPath (Join-Path $notes 'cutover.txt')) -eq 'Pause cutover if replication lag exceeds 30 seconds.') 'source preserved'
     Assert-True ((Control Keep).IsChecked -eq $false) 'saved library is opt-in'
     $window.Close()
     $window = [FirstSearch]::Create((Join-Path $work 'app'))
@@ -369,12 +369,12 @@ try {
     Press-Button (Control Hits).Children[0]
     Capture-View cell
     Press-Button (Control Back)
-    [IO.File]::WriteAllText((Join-Path $notes 'locker.txt'), 'The lemon tree is in the courtyard.')
+    [IO.File]::WriteAllText((Join-Path $notes 'cutover.txt'), 'Failback requires a verified snapshot.')
     Wait-Update
-    (Control Question).Text = 'courtyard'
+    (Control Question).Text = 'Failback'
     Press-Button (Control Search)
     Assert-True ((Control Hits).Children.Count -eq 1) 'automatic edit'
-    [IO.File]::Delete((Join-Path $notes 'locker.txt'))
+    [IO.File]::Delete((Join-Path $notes 'cutover.txt'))
     Wait-Update
     Press-Button (Control Search)
     Assert-True ((Control Hits).Children.Count -eq 0) 'automatic removal'

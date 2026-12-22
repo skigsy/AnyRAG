@@ -1,90 +1,85 @@
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use rust_rag::{Embedder, Index, PassageRef, RetrievalMode};
-use std::fs;
-
-// Tiny local fixtures. Change both the vector space and its fingerprint.
-enum Local {
-    Two,
-    Three,
-}
-
-impl Embedder for Local {
+// Rotate the same two signals between axes to simulate incompatible spaces.
+// Deterministic inputs isolate index behavior from model quality and latency.
+struct Adapter(&'static str, bool);
+impl Embedder for Adapter {
     fn fingerprint(&self) -> &str {
-        match self {
-            Self::Two => "fixture-key-2",
-            Self::Three => "fixture-key-3",
-        }
+        self.0
     }
-
     fn dimensions(&self) -> usize {
-        match self {
-            Self::Two => 2,
-            Self::Three => 3,
-        }
+        384
     }
-
-    fn embed(&self, text: &str, _query: bool) -> Result<Vec<f32>> {
-        let mut values = vec![0.0; self.dimensions()];
-        let slot = if text.contains("key") {
-            self.dimensions() - 1
-        } else {
-            0
-        };
-        values[slot] = 1.0;
-        Ok(values)
-    }
-
     fn input_notice(&self) -> &'static str {
-        "This example runs locally."
+        "Deterministic local test adapter."
     }
-}
-
-fn search(index: &mut Index, adapter: &dyn Embedder) -> Result<PassageRef> {
-    let question = "spare key";
-    let vector = adapter.embed(question, true)?;
-    let result = index.query(
-        question,
-        1,
-        false,
-        RetrievalMode::Vector,
-        Some((adapter.fingerprint(), &vector)),
-    )?;
-    ensure!(
-        result["vector_coverage"]["pending_chunks"] == 0,
-        "Incomplete vector index: {result}"
-    );
-    let hit = &result["evidence"][0];
-    assert_eq!(hit["text"], "The spare key is in locker 14.");
-    PassageRef::try_from(hit)
+    fn embed(&self, text: &str, _query: bool) -> Result<Vec<f32>> {
+        let mut v = vec![0.0; 384];
+        let axis = (text.contains("replication") ^ self.1) as usize;
+        v[axis] = 1.0;
+        Ok(v)
+    }
 }
 
 fn main() -> Result<()> {
-    let scratch = tempfile::tempdir()?;
-    let notes = scratch.path().join("notes");
-    fs::create_dir(&notes)?;
-    fs::write(notes.join("workshop.md"), "The spare key is in locker 14.")?;
-    fs::write(notes.join("garden.md"), "Water the garden every morning.")?;
-    let mut index = Index::open(&scratch.path().join("index"), true)?;
-    index.enable_advanced()?;
-    assert_eq!(index.ingest_folder(&notes, true)?["updated_sources"], 2);
-    index.embed_with(&Local::Two, 10)?;
-    let saved = search(&mut index, &Local::Two)?;
-
-    // Changing the adapter rebuilds vectors without re-ingesting the files.
-    index.embed_with(&Local::Three, 10)?;
-    assert_eq!(search(&mut index, &Local::Three)?, saved);
-    let previous = Local::Two.embed("key", true)?;
+    let tmp = tempfile::tempdir()?;
+    let docs = tmp.path().join("docs");
+    std::fs::create_dir(&docs)?;
+    let src = docs.join("cutover.md");
+    let text = "Pause cutover if replication lag exceeds 30 seconds.";
+    std::fs::write(&src, text)?;
+    std::fs::write(
+        docs.join("api.md"),
+        "A timeout should trigger a receipt lookup before any retry.",
+    )?;
+    let path = tmp.path().join("index");
+    let mut ix = Index::open(&path, true)?;
+    ix.enable_advanced()?;
+    assert_eq!(ix.ingest_folder(&docs, true)?["updated_sources"], 2);
+    let a = Adapter("adapter-a", false);
+    let b = Adapter("adapter-b", true);
+    ix.embed_with(&a, 10)?;
+    let key = "replication";
+    let va = a.embed(key, true)?;
+    let result = ix.query(
+        key,
+        1,
+        false,
+        RetrievalMode::Vector,
+        Some((a.fingerprint(), &va)),
+    )?;
+    assert_eq!(result["vector_coverage"]["pending_chunks"], 0);
+    let saved = PassageRef::try_from(&result["evidence"][0])?;
+    assert_eq!(ix.open_passage(&saved)?.unwrap()["text"], text);
+    println!("Saved a reference from index A. Rebuilding with B at the same width.");
+    ix.embed_with(&b, 10)?;
+    drop(ix);
+    let mut ix = Index::open(&path, false)?;
+    assert_eq!(ix.open_passage(&saved)?.unwrap()["text"], text);
     assert!(
-        index
-            .query(
-                "key",
-                1,
-                false,
-                RetrievalMode::Vector,
-                Some((Local::Two.fingerprint(), &previous))
-            )
-            .is_err()
+        ix.query(
+            key,
+            1,
+            false,
+            RetrievalMode::Vector,
+            Some((a.fingerprint(), &va))
+        )
+        .is_err()
     );
-    println!("Both adapters retrieved the same passage. The old vector space was rejected.");
+    let vb = b.embed(key, true)?;
+    let next = ix.query(
+        key,
+        1,
+        false,
+        RetrievalMode::Vector,
+        Some((b.fingerprint(), &vb)),
+    )?;
+    assert_eq!(next["vector_coverage"]["pending_chunks"], 0);
+    assert_eq!(PassageRef::try_from(&next["evidence"][0])?, saved);
+    println!("Same passage after reopen. Query from A refused by B.");
+    std::fs::write(&src, "Pause cutover if replication lag exceeds 5 seconds.")?;
+    ix.ingest_folder(&docs, true)?;
+    assert!(ix.open_passage(&saved)?.is_none());
+    println!("Source changed and synced. Original reference retired.");
     Ok(())
 }
