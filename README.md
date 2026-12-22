@@ -5,93 +5,59 @@
   <img src="./docs/assets/anyrag-still.svg" width="100%" alt="AnyRAG" />
 </picture>
 
-# You saved it somewhere.
+# Build your own retrieval system in Rust
 
-**What did we agree to? When does the warranty expire? Which version did the client approve?**
+Start with Markdown files and a local SQLite index. Use the passages directly in your app, plug in an embedding model or connect a language model to answer questions with sources.
 
-Search the folders you choose in one go. AnyRAG highlights the words you remember and opens the page, paragraph or spreadsheet cell where they turned up. Want to ask a follow-up? Connect a local model and check its answer against the same files.
-
-**Start on your computer. Share with a team when you’re ready.**
-
-<a href="#try-it-with-your-files"><img src="./docs/assets/start.svg" width="252" alt="Try it with your files" /></a>
-
-[See an example](#see-what-comes-back) · [Use it with AI](#use-it-with-ai) · [For teams](#private-team-search) · [Under the hood](#what-you-build-on)
+[**Build with Rust**](#build-with-rust) · [**Try the Windows app**](#on-windows) · [Linux](docs/setup.md#try-personal-search-in-the-linux-image) · [Architecture](docs/architecture.md)
 
 </div>
 
-## See what comes back
+## Can you still trust yesterday’s answer?
 
-**Can we still get our deposit back?** The venue and the caterer sent different deadlines. You remember reading both. You have no idea what you called either file.
+Your notes say the spare key is in locker 14. You save the citation. Somebody moves the key to locker 27 and updates the note.
 
-Here’s what a search for `refund deposit` turned up in a folder of sample notes.
+Once you successfully sync the change, AnyRAG retires the old citation. Opening it returns an error. A fresh search finds locker 27 and gives you a citation for the updated passage. Until the index processes the change, it can still return the old answer.
 
-<img src="./docs/assets/first-search.svg" width="100%" alt="The venue will refund the deposit if we cancel by May 12. Source, venue.md." />
+[Run the citation check in PowerShell](docs/setup.md#review-sources-and-explain-results) with the CLI and sample files. No model download required.
 
-The deadline is **May 12**. May 20 was the caterer’s head count. Open the matching passage and you can see exactly which promise you’re relying on.
+## Build with Rust
 
-If somebody changes the agreement and you sync the folder, AnyRAG retires the old citation. You’ll know to look again before you make the call.
+Start an empty binary project with `cargo new locker-demo`, then `cd locker-demo`. Replace the empty `[dependencies]` section in `Cargo.toml` with the block below to use the [workspace crate](crates/rust-rag/Cargo.toml). This example uses the v1.8.2 Git tag, Rust 1.98 or later and a private local index.
 
-## Try it with your files
+```toml
+[dependencies]
+anyhow = "1"
+rust-rag = { git = "https://github.com/skigsy/AnyRAG", tag = "v1.8.2" }
+```
 
-### On Windows
+Create a `notes` folder next to `Cargo.toml` and put the sentence “The spare key is in locker 14.” in `notes/workshop.md`.
 
-1. [Download AnyRAG for Windows x64](https://github.com/skigsy/AnyRAG/releases/download/v1.8.2/rust-rag-1.8.2-windows-x64.zip). Right-click the ZIP, choose **Extract All**, then double-click **AnyRAG.exe** inside the extracted folder.
-2. Choose **Try sample notes** and click **Search**. Open **venue.md** to see which deadline applies.
-3. Go **Home**, then drag a folder onto the window or click **Choose folder…**. It can include PDFs with selectable text, Word documents (.docx), Excel workbooks (.xlsx), text files and Markdown notes.
-4. Click **Read this folder**. Search for a name or phrase you remember. Open a result to see where it came from, down to the page, paragraph or spreadsheet cell.
+```rust
+use rust_rag::{Index, RetrievalMode};
+use std::path::Path;
 
-<img src="./docs/assets/first-search-windows.png" width="720" alt="AnyRAG first search window with a folder drop zone, a folder picker and sample notes" />
+fn main() -> anyhow::Result<()> {
+    let mut index = Index::open(Path::new("index"), true)?;
+    index.ingest_folder(Path::new("notes"), false)?;
+    let result = index.query("spare key", 5, false, RetrievalMode::Lexical, None)?;
+    println!("{result}");
+    Ok(())
+}
+```
 
-**Come back to the same files?** Check **Save to my library** before reading the folder. Next time it’ll be waiting on the home screen with your last five searches. AnyRAG checks for changes when you open a saved folder and keeps it updated while you work.
+Replace `src/main.rs` with the code above and run `cargo run`. Look for `locker 14` in `evidence[0].text`. The local `Index` returns `serde_json::Value`. Keep the index outside the source folder. To reopen a specific revision, pass `chunk_id` and `revision` to the [CLI citation command](docs/setup.md#search-your-own-files).
 
-Leave the box unchecked for a one-time search. Both modes work offline. [See how to clear history or forget a folder](docs/setup.md#your-library).
+- **Bring your own model.** Enable the `model` feature and implement `rust_rag::Embedder`. Use a fresh embedding index when you change models, preprocessing or dimensions.
+- **Add document readers.** The local SDK ingests Markdown and text. Use the executable for isolated PDF processing.
+- **Share a collection.** Use the authenticated service for access checks. The local `Index` assumes a single owner.
 
-[**Linux walkthrough**](docs/setup.md#try-personal-search-in-the-linux-image) · [**Command-line setup**](docs/setup.md#search-your-own-files) · [**Build from source**](docs/setup.md#install-from-this-repository) · [**All v1.8.2 downloads**](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.2)
+[SDK guide](docs/architecture.md#using-the-rust-sdk-as-an-application-foundation) · [Check your retrieval results](docs/setup.md#check-retrieval-on-your-own-questions) · [Source](crates/rust-rag/src/sdk.rs)
 
-### Which folder was it in?
-
-Choose **Search all saved folders** on the home screen. Try a name, then narrow the results to Word, Excel, PDF, Markdown or plain text. If a drive is unplugged, you’ll see how many folders were available. Choose **Refresh** when it’s back.
-
-### See what’s in a folder
-
-Choose **Browse** beside the folder name to see every readable document as a card. Searchable PDFs show their first page. Other files show their opening lines. Type part of a name or pick a file type to narrow the shelf, hover for a quick look and click a card to read it beside the list. On the home screen, each saved folder has its own **Browse** button.
-
-<img src="./docs/assets/document-browser.png" width="100%" alt="Five documents from a sample apartment folder shown as cards, with the first page of the lease PDF" />
-
-### Ask a follow-up and read the fine print
-
-Open **Try sample notes** → **Local chat** → **Download and start**. AnyRAG checks your PC and sets up the model for you. The first download is up to 2.54 GB. After that, you can ask questions offline. [Setup and storage details](docs/setup.md#local-chat-on-windows)
-
-Type “When do we have to cancel to get our deposit back?” and click **Ask**. Open **[1] venue.md**, then ask “What exactly will they refund?” The highlighted sentence stays beside the conversation.
-
-Your own folders work the same way. Follow-ups keep the thread, so “And how soon do I get my deposit back after that?” stays about the lease. One answer can draw on several files and cite each of them. Ask about a spreadsheet and the model sees the heading and nearby rows, so a price stays with its item. If your files don’t cover the question, AnyRAG says so and shows the closest passages. [How answers are checked](docs/setup.md#local-chat-on-windows)
-
-<img src="./docs/assets/document-reader.png" width="100%" alt="A local follow-up answer about the deposit beside page 2 of a lease PDF with the cited clause highlighted" />
-
-Open a search result the same way, even without AI. Flip through PDF pages, read the paragraphs around a Word match or check which spreadsheet cell supplied a number. [How previews work](docs/setup.md#read-the-source)
-
-
-### Set it up with an agent
-
-Give a coding assistant that can install software on your computer this prompt.
-
-> Help me set up https://github.com/skigsy/AnyRAG for one folder. Ask me which folder to use and what I want to find. Start with local search. Show me which files were skipped, find a matching passage, and reopen the source so I can check it. Ask before sending any of my files or search results to an outside service.
-
-If the files need to stay on your machine, use a local assistant or follow the manual steps. A hosted assistant can receive anything you ask it to read, including terminal output.
+<a id="quickstart-rust-personal-search"></a>
 
 <details>
-<summary><strong>Which files can I search?</strong></summary>
-
-The Windows app reads selectable PDF text, the main body of .docx documents and literal cell values in .xlsx files. It skips formulas. For older Word or Excel files, save a copy in the newer format first. Image-only scans need [separate OCR setup](infra/ocr/README.md). [Reader limits and command-line options](docs/setup.md#add-formats-to-a-personal-index)
-
-For a spreadsheet, you can [look up a value by its row and column](docs/setup.md#find-a-value-by-its-row-and-column-labels). In Obsidian, you can [follow links between notes](docs/setup.md#follow-links-in-an-obsidian-vault).
-
-</details>
-
-### Quickstart: Rust personal search
-
-<details>
-<summary><strong>Show the terminal commands</strong></summary>
+<summary>Run a search from the terminal</summary>
 
 If you prefer the terminal, [install the executable](docs/setup.md#install-from-this-repository) and set `state` to a new private index directory and `files` to the folder you want to search. In a POSIX shell, swap in your own search terms below.
 
@@ -104,7 +70,7 @@ rag init
 rag ingest "$files" \
   --review --json
 rag query \
-  'refund deposit' \
+  'spare key' \
   --json
 ```
 
@@ -112,15 +78,26 @@ Check the returned passage. To reopen the exact version, copy its `chunk_id` and
 
 </details>
 
+## Try it with your files
+
+### On Windows
+
+1. [Download AnyRAG for Windows x64](https://github.com/skigsy/AnyRAG/releases/download/v1.8.2/rust-rag-1.8.2-windows-x64.zip). Right-click the ZIP, choose **Extract All**, then double-click **AnyRAG.exe** inside the extracted folder.
+2. Choose **Try sample notes** and click **Search**. Open **venue.md** to [see which deadline applies](docs/setup.md#see-what-comes-back).
+3. Go **Home**, then drag a folder onto the window or click **Choose folder…**. It can include PDFs with selectable text, Word documents (.docx), Excel workbooks (.xlsx), text files and Markdown notes.
+4. Click **Read this folder**. Search for a name or phrase you remember. Open a result to see where it came from, down to the page, paragraph or spreadsheet cell.
+
+[Windows library and privacy settings](docs/setup.md#your-library) · [All v1.8.2 downloads](https://github.com/skigsy/AnyRAG/releases/tag/v1.8.2)
+
 ## Use it with AI
 
-Ask your assistant to **show the sentence it used**. If it can find the refund terms but nothing about rescheduling, you want to know that before it drafts an email promising both.
+Ask your assistant to **show the sentence it used**. The note tells you where the key is. It says nothing about who can borrow it.
 
 Connect a [compatible assistant](docs/setup.md#search-a-personal-index-from-an-mcp-client) to your index for read-only search and citations. You can also [search by meaning](docs/setup.md#local-semantic-search) when the words you remember differ from the words in the file. Both are optional.
 
 ## What made it into search?
 
-Did all 24 files make it into search? Did any fail to open? The [personal dashboard](crates/rust-rag/README.md#local-index-dashboard) shows what’s indexed and what needs attention. It’s a read-only view. Your files stay where you put them.
+Which files made it into the index? Which failed to open? The [personal dashboard](crates/rust-rag/README.md#local-index-dashboard) shows what’s indexed and what needs attention. It’s a read-only view. Your files stay where you put them.
 
 [![Personal AnyRAG dashboard with a sample index.](docs/assets/dashboard/graph-recovered.png)](crates/rust-rag/README.md#local-index-dashboard)
 
@@ -147,7 +124,7 @@ AnyRAG can follow those connections and show the passage behind each step. That�
 
 </details>
 
-## What you build on
+## Under the hood
 
 AnyRAG is an open-source Rust engine with a local SQLite index. Keyword search returns exact passages. You can add readers, models, and shared access independently.
 

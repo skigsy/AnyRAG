@@ -615,3 +615,37 @@ powershell.exe -NoProfile -File .\test_native_windows.ps1 -Archive .\rust-rag-1.
 ~~~
 
 Record Defender and SmartScreen observations for the exact distribution bytes. The isolated Windows container test and host walkthrough are separate from this guest check.
+
+## See what comes back
+
+**Can we still get our deposit back?** The venue and the caterer sent different deadlines. You remember reading both. You have no idea what you called either file.
+
+Here’s what a search for `refund deposit` turned up in a folder of sample notes.
+
+<img src="assets/first-search.svg" width="100%" alt="The venue will refund the deposit if we cancel by May 12. Source, venue.md." />
+
+The deadline is **May 12**. May 20 was the caterer’s head count. Open the matching passage and you can see exactly which promise you’re relying on.
+
+If somebody changes the agreement and you sync the folder, AnyRAG retires the old citation. You’ll know to look again before you make the call.
+
+### Which folder was it in?
+
+Choose **Search all saved folders** on the home screen. Try a name, then narrow the results to Word, Excel, PDF, Markdown or plain text. If a drive is unplugged, you’ll see how many folders were available. Choose **Refresh** when it’s back.
+
+### See what’s in a folder
+
+Choose **Browse** beside the folder name to see every readable document as a card. Searchable PDFs show their first page. Other files show their opening lines. Type part of a name or pick a file type to narrow the shelf, hover for a quick look and click a card to read it beside the list. On the home screen, each saved folder has its own **Browse** button.
+
+<img src="assets/document-browser.png" width="100%" alt="Five documents from a sample apartment folder shown as cards, with the first page of the lease PDF" />
+
+### Ask a follow-up and read the fine print
+
+Open **Try sample notes** → **Local chat** → **Download and start**. AnyRAG checks your PC and sets up the model for you. The first download is up to 2.54 GB. After that, you can ask questions offline. [Setup and storage details](#local-chat-on-windows)
+
+Type “When do we have to cancel to get our deposit back?” and click **Ask**. Open **[1] venue.md**, then ask “What exactly will they refund?” The highlighted sentence stays beside the conversation.
+
+Your own folders work the same way. Follow-ups keep the thread, so “And how soon do I get my deposit back after that?” stays about the lease. One answer can draw on several files and cite each of them. Ask about a spreadsheet and the model sees the heading and nearby rows, so a price stays with its item. If your files don’t cover the question, AnyRAG says so and shows the closest passages. [How answers are checked](#local-chat-on-windows)
+
+<img src="assets/document-reader.png" width="100%" alt="A local follow-up answer about the deposit beside page 2 of a lease PDF with the cited clause highlighted" />
+
+Open a search result the same way, even without AI. Flip through PDF pages, read the paragraphs around a Word match or check which spreadsheet cell supplied a number. [How previews work](#read-the-source)
